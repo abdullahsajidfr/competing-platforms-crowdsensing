@@ -37,6 +37,7 @@ In Colab, run the "Colab setup" cell first. It clones this repo and installs Mes
 | Path | Contents |
 |-|-|
 | `simulation_final.ipynb` | Final-report experiments E7-E10 and the impulse-response test |
+| `presentation/` | Final presentation slides (7-9 Dec 2026) |
 | `report_final/` | Final report (LaTeX source, figures, `numbers.json` with every number quoted) |
 | `crowdsim/pacmab.py` | PACMAB on the real traces, with inflated reports, defences and adaptive reporting |
 | `crowdsim/contract_benchmarks.py` | COPT, MSensing and deferred-acceptance (MGS) benchmarks |
