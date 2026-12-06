@@ -137,10 +137,12 @@ class UserAgent(mesa.Agent):
         self.earn += self.net; self.tasks_done += 1
         if self.model.measuring:
             self.earn_window += self.net
+        if self.model.adaptive:
+            self.model.day_earn[self.idx] += self.net
         rep = (1 + self.delta) * x
         for jr in self.offered:                      # every app whose offer was rejected
             if jr != j:
-                self.model.maxrep[jr, g] = max(self.model.maxrep[jr, g], rep)
+                self.model.reports.append((jr, g, rep, x, self.idx))
 
 
 class PlatformAgent(mesa.Agent):
@@ -204,7 +206,9 @@ class CrowdsensingModel(mesa.Model):
     def __init__(self, city: City, M=2, mechanism="fixed", m=1.0, budget=600.0,
                  loyal_share=0.2, strategic_share=0.0, delta=0.5, beta=1.0,
                  b=5.0, V=20.0, rho=0.5, cell_km=0.5, bonus=0.0, reserve=0.25,
-                 update="avg", burn_in=0, seed=0, type_seed=None):
+                 update="avg", burn_in=0, seed=0, type_seed=None,
+                 report_agg="max", audit_p=0.0, adaptive=False,
+                 adapt_block=24, deltas=(0.0, 0.25, 0.5, 1.0)):
         super().__init__(rng=seed)
         self.city, self.M = city, M
         self.b, self.V, self.rho, self.cell_km = b, V, rho, cell_km
@@ -213,6 +217,9 @@ class CrowdsensingModel(mesa.Model):
         self.R = np.zeros((M, G)); self.posted = np.zeros((M, G), bool)
         self.n = np.zeros((M, G), int); self.maxrep = np.zeros((M, G))
         self.nprng = np.random.default_rng(seed)
+        self.report_agg, self.audit_p, self.adaptive = report_agg, audit_p, adaptive
+        self.reports = []; self.flag = np.zeros((M, len(city.users)), bool)
+        self.arng = np.random.default_rng(777 + seed)
 
         # ---- user population: costs depend on seed; type assignment is nested across shares
         prng = np.random.default_rng(seed if type_seed is None else type_seed)
@@ -234,6 +241,42 @@ class CrowdsensingModel(mesa.Model):
         self.platforms = [PlatformAgent(self, j, city.W_all[j], budget, mechanism, m=m, bonus=bonus,
                                         reserve=reserve, update=update) for j in range(M)]
         self.rec = []
+        # adaptive reporting: non-loyal users choose delta in DELTAS once per day (epsilon-greedy on daily earnings)
+        self.DELTAS = np.asarray(deltas, float); self.adapt_block = adapt_block; nd = len(self.DELTAS)
+        self.adapt_mask = np.array([u.utype != "loyal" for u in self.users]) if adaptive else np.zeros(N, bool)
+        self.dq = np.zeros((N, nd)); self.dn = np.zeros((N, nd)); self.d_idx = np.zeros(N, int)
+        self.day_earn = np.zeros(N); self.day_hours = np.zeros(N)
+
+    def _adapt(self):
+        N = len(self.users)
+        if self.t > 0:
+            done = (self.day_hours > 0) & self.adapt_mask; i = self.d_idx
+            r = self.day_earn / np.maximum(self.day_hours, 1)
+            self.dn[done, i[done]] += 1
+            self.dq[done, i[done]] += (r[done] - self.dq[done, i[done]]) / self.dn[done, i[done]]
+        explore = self.arng.random(N) < 0.1
+        nd = len(self.DELTAS)
+        greedy = np.argmax(np.where(self.dn == 0, np.inf, self.dq) + 1e-9 * self.arng.random((N, nd)), 1)
+        self.d_idx = np.where(explore, self.arng.integers(nd, size=N), greedy)
+        for u in self.users:
+            if self.adapt_mask[u.idx]:
+                u.delta = float(self.DELTAS[self.d_idx[u.idx]])
+        self.day_earn[:] = 0; self.day_hours[:] = 0
+
+    def _aggregate_reports(self):
+        """Turn this hour's rejection reports into maxrep[j, g] under the chosen defence."""
+        self.maxrep[:] = 0
+        groups = {}
+        for jr, g, rep, x, i in self.reports:
+            if self.flag[jr, i]:
+                continue                                       # reports of caught users are ignored
+            if self.audit_p > 0 and self.arng.random() < self.audit_p and rep > x * 1.001:
+                self.flag[jr, i] = True                        # spot check catches an inflated report
+                continue
+            groups.setdefault((jr, g), []).append(rep)
+        for (jr, g), reps in groups.items():
+            self.maxrep[jr, g] = max(reps) if self.report_agg == "max" else float(np.median(reps))
+        self.reports = []
 
     # ------------------------------------------------------------------ one hour
     def stage(self, hour, prices=None):
@@ -278,9 +321,14 @@ class CrowdsensingModel(mesa.Model):
         hour = self.t % 168
         self.measuring = self.t >= self.burn_in
         out = self.stage(hour, prices)
-        self.maxrep[:] = 0
+        if self.adaptive and self.t % self.adapt_block == 0:
+            self._adapt()
+        self.maxrep[:] = 0; self.reports = []
         for u in self.users:
             u.settle()
+            if self.adaptive and u.active:
+                self.day_hours[u.idx] += 1
+        self._aggregate_reports()
         for p in self.platforms:
             p.learn()
         act = [u for u in self.users if u.active]
@@ -295,6 +343,9 @@ class CrowdsensingModel(mesa.Model):
         for ty in ("honest", "loyal", "strategic"):
             nets = [u.net for u in act if u.utype == ty]
             rec[f"net_{ty}"] = float(np.mean(nets)) if nets else np.nan
+        if self.adaptive:
+            d = np.array([u.delta for u in self.users])[self.adapt_mask]
+            rec["strat_share"] = float((d > 0).mean()); rec["mean_delta"] = float(d.mean())
         self.rec.append(rec)
         self.last = out
         self.t += 1

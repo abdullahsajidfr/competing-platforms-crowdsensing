@@ -1,0 +1,35 @@
+\subsection{RQ4 extended: complete-information benchmarks}\label{sec:rq4x}
+We add the benchmarks of~\cite{dongare2026pacmab} to the method comparison, using the PACMAB contract model with the same users, values and payment grid. Each benchmark knows all values and efforts and solves every hour from scratch (one replayed week, 10 seeds).
+\begin{itemize}
+\item \emph{COPT} assigns users to (platform, cell) pairs greedily by value minus effort. It makes no payments, so it is a welfare reference.
+\item \emph{MSensing}~\cite{yang2012crowdsourcing}. Each platform runs a reverse auction in which users bid their effort, winners are chosen greedily by marginal value minus bid, and each winner is paid its critical bid. A user who wins at several platforms keeps the best offer.
+\item \emph{MGS} is platform-proposing deferred acceptance with contracts~\cite{gale1962college,hatfield2005matching}. Each platform proposes its most profitable feasible contracts within budget; a user holds the best offer and rejects the rest; a rejected platform must offer more next time.
+\end{itemize}
+Table~\ref{tab:rq4} and Fig.~\ref{fig:rq4} compare them with the learning rules. The D1 rules use the shared-cell congestion model, so their welfare is not directly comparable and is omitted.
+\begin{itemize}
+\item \emph{Welfare.} MGS reaches 88\% of COPT's welfare for $M=2$ (91\% for $M=3$) and covers 109 cells per hour. This is close to PACMAB's report of near-optimal welfare for MGS. MSensing reaches 64\%: each platform optimises alone, so a user who wins twice leaves one platform's task undone. CMAB reaches 71\% and PACMAB 41\%.
+\item \emph{Coverage per unit paid.} Q-learning remains the most efficient learning rule (31.0 cells per 100), followed by CMAB (28.3). Among mechanisms that pay users, MGS buys coverage as cheaply as fixed pricing (22.0 against 22.7), and MSensing is costlier (16.3) because critical payments exceed bids.
+\item \emph{Users.} MSensing pays users most (2.49 per active hour); MGS (1.84) and PACMAB (1.81) are similar. Q-learning and CMAB pay least (0.78--0.80).
+\item \emph{Low-traffic cells.} Even with complete information, at most 4.6 of the 342 low-traffic cells are covered per hour. Coverage gaps are a property of where people go, not of what platforms know, which is why the targeted bonus of RQ3 remains necessary.
+\end{itemize}
+
+\begin{table}[!htbp]\centering
+\caption{Methods compared at $B=300$ per platform, $M=2$ (10 seeds). Learning rules are measured after convergence; complete-information benchmarks solve each hour exactly or greedily.}\label{tab:rq4}
+\begin{tabular}{@{}llrrrrrr@{}}\toprule
+ & method & cells & low-traffic & profit & paid & cells/100 & user net/h\\\midrule
+\multirow{3}{*}{D1 rules} & fixed price ($m=1$) & 79.8 & 0.74 & 377.1 & 352.3 & 22.7 & 1.40\\
+ & Q-learning & 84.4 & 0.55 & 480.2 & 274.1 & 31.0 & 0.80\\
+ & rival-offer & 82.5 & 0.47 & 421.1 & 313.9 & 26.3 & 1.09\\\midrule
+\multirow{2}{*}{learned contracts} & PACMAB & 48.2 & 1.52 & 136.4 & 343.7 & 14.0 & 1.81\\
+ & CMAB & 95.2 & 3.87 & 517.0 & 336.5 & 28.3 & 0.78\\\midrule
+\multirow{3}{*}{complete info} & MSensing & 75.5 & 1.86 & 250.7 & 462.7 & 16.3 & 2.49\\
+ & MGS (deferred acceptance) & 109.3 & 4.63 & 540.6 & 496.2 & 22.0 & 1.84\\
+ & COPT (welfare planner) & 114.3 & 4.63 & -- & 0 & -- & --\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/rq4.pdf}
+\caption{Methods compared ($M=2$, $B=300$, 10 seeds): (a) cells covered per hour, (b) cells covered per 100 units paid, (c) users' net pay per active hour. COPT makes no payments.}
+\label{fig:rq4}
+\end{figure}

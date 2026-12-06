@@ -1,0 +1,24 @@
+\subsection{Adaptive reporting: does lying spread or die out?}\label{sec:adapt}
+So far, liars were a fixed cohort. Here every non-loyal user chooses its inflation $\delta$ with an $\varepsilon$-greedy bandit ($\varepsilon=0.1$). The reward is the user's mean net pay per active hour over the review period, and every user starts truthful. We use two designs:
+\begin{itemize}
+\item \emph{myopic:} a daily choice from $\{0,0.25,0.5,1\}$, over 20 weeks for PACMAB and 10 weeks for the per-cell rule;
+\item \emph{farsighted:} a weekly choice between $0$ and $0.5$, over 40 weeks.
+\end{itemize}
+Results are in Fig.~\ref{fig:adapt}.
+\begin{itemize}
+\item \emph{Per-cell rule.} The share of users who inflate settles at chance (77\% with four levels, 50\% with two, the latter ranging 44--55\% across seeds). Lying is close to payoff-neutral for an individual, because a higher bounty in a cell is shared with everyone there. Audits do not change the share, but they do restore platform profit (430 against 383).
+\item \emph{PACMAB.} Users lie \emph{more} than chance: 87\% of daily learners and 59--62\% of weekly learners in every seed. Yet a fixed liar cohort loses 42--47\%. The bandits fail to see the cost because it is delayed and concentrated in the learning phase (Fig.~\ref{fig:adapt}c).
+  \begin{itemize}
+  \item If a 25\% cohort starts lying only after platforms have learned (week 5), its earnings fall by just 1.6\% on average over the next seven weeks.
+  \item By then only 5\% of offers collide, so the liar is rarely asked for a report and has little to falsify.
+  \item A user that lied during learning carries the cost in every later week, whatever it reports then.
+  \end{itemize}
+\item \emph{Audit+ban under PACMAB} does not deter daily learners (90\% lie). Most users are eventually caught, and platforms then ignore their reports, which raises profit to 431 and cuts users' pay from 1.62 to 0.83 per hour.
+\end{itemize}
+Hence, under both rules, simple learning users do not unlearn lying, but for different reasons. Under per-cell learning, lying is nearly harmless to the liar. Under PACMAB, it is harmful only with a delay. Mechanisms that rely on truthful feedback cannot count on users discovering that honesty pays.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/adaptive.pdf}
+\caption{Adaptive reporting ($M=2$, 10 seeds). (a) Share of non-loyal users inflating when $\delta$ is chosen daily. (b) The same with a weekly choice between 0 and 0.5. (c) Earnings of a 25\% cohort that starts inflating ($\delta=0.5$) at week 5, relative to the same users truthful; the dotted line is the loss when the cohort inflates from the start.}
+\label{fig:adapt}
+\end{figure}

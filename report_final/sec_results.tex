@@ -1,0 +1,95 @@
+\subsection{Faithful PACMAB on real traces}\label{sec:pacres}
+\textbf{Setup.} Each run replays the trace week ten times (1680 hours) and measures the last three weeks, after learning has settled (Fig.~\ref{fig:pac}a). We use 10 seeds per setting. Users, costs, loyalty and the nested liar cohorts are the same as in the baseline runs with the same seed.
+
+\textbf{Truthful users: PACMAB against CMAB} (Table~\ref{tab:pac}). On the paper's own metrics, our implementation reproduces its qualitative claims.
+\begin{itemize}
+\item Perception pruning cuts the collision ratio (rejected offers over all offers) from 40\% to 5\%. It raises task completion from 60\% to 92\% and users' net pay per active hour from 0.78 to 1.81. CMAB users earn 43\% of PACMAB users' pay; the paper reports 56\%.
+\item The paper's claim that platforms gain does \emph{not} carry over. PACMAB platforms earn 136 per hour against CMAB's 517, cover 48 cells instead of 95, and generate 42\% less welfare.
+\item The mechanism is visible in the logs. Pruning discards every payment that is not expected to beat a rival. A platform therefore either outbids the rival for a contested user, at a price near the rival's value, or stops offering to that user. CMAB keeps making cheap offers to everyone and loses some, but a rejected offer only ties up budget for one hour.
+\item In the paper, each platform must fill a fixed task quota and an unfilled task is lost revenue, which favours avoiding collisions. In a budget-limited city with platforms that value users differently, the same pruning moves surplus from platforms to users.
+\item The ranking survives a win-probability threshold of 0.25 or 0.75, more perception exploration (0.2), and a smaller UCB constant (1.0). PACMAB's profit stays between 74 and 325, below CMAB's 517.
+\item Pruning on the paper's max-perception does worst (17 cells and a profit of 34 per hour). This is Proposition~\ref{prop:overshoot}(ii) without any lying: overpayments during UCB exploration are remembered for ever.
+\end{itemize}
+
+\begin{table}[!htbp]\centering
+\caption{PACMAB and CMAB on real traces, truthful users ($B=300$; mean of 10 seeds, last 3 of 10 weeks).}\label{tab:pac}
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+ & cells & profit & spend & user net/h & completion & collisions & welfare\\\midrule
+PACMAB, $M=2$ & 48.2 & 136.4 & 343.7 & 1.81 & 0.92 & 0.05 & 356.1\\
+PACMAB, $M=3$ & 49.6 & 115.6 & 419.4 & 2.35 & 0.87 & 0.09 & 400.9\\
+PACMAB, $M=4$ & 53.9 & 124.4 & 441.2 & 2.44 & 0.84 & 0.13 & 420.3\\
+PACMAB, max-perception, $M=2$ & 17.5 & 33.8 & 129.9 & 0.71 & 0.86 & 0.03 & 119.8\\
+CMAB (no perceptions), $M=2$ & 95.2 & 517.0 & 336.5 & 0.78 & 0.60 & 0.40 & 611.5\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{RQ1 under PACMAB: inflated reports} (Fig.~\ref{fig:pac}b--c). We compare the same seeds and users against the truthful run. The liar cohort is the nested 25\% group, and the honest cohort consists of non-loyal users who are truthful in both runs.
+\begin{itemize}
+\item \emph{Lying backfires.} With 50\% strategic users and $\delta=0.5$, the liar cohort earns 42.5\%, 49.7\% and 47.4\% less for $M=2,3,4$. Earnings fall in every seed, also with 25\% strategic users (47--54\% less), with $\delta=1$ (57\% less) and under max-perception pruning (36\% less).
+\item \emph{Honest users gain.} The honest cohort earns 31.9\%, 21.6\% and 16.2\% more for $M=2,3,4$. Platforms withdraw from liars, whom they now believe cost more than they are worth. The freed budget and offers go to everybody else.
+\item \emph{Platforms and the city lose.} Joint profit falls 16.6\%, 19.7\% and 16.3\%, coverage falls 8--14\%, and welfare falls 10--17\%. With 25\% strategic users the losses are 7--9\% of profit. Profit fell in 59 of the 60 seed comparisons.
+\item \emph{Perceptions overshoot.} The median of the report window sits close to the rival's true value with truthful users (+0.13 on average) and 1.56 above it with liars (Fig.~\ref{fig:pac}b). This is the overshoot of Proposition~\ref{prop:overshoot}.
+\item \emph{Robustness.} Across the four sensitivity settings, lying lowers liars' earnings by 13--60\% and platform profit by 4.5--18\%.
+\end{itemize}
+This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-cell rule in Fig.~\ref{fig:lie}, where liars gained 12.8\%. Whether lying pays depends on how platforms use reports, as Section~\ref{sec:pacmab} argued.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/pacmab.pdf}
+\caption{PACMAB on real traces. (a) Joint profit per hour while learning (seed 0, daily means). (b) Perception error: median of the last 10 reported rival payments minus the rival's true expected value, averaged over observed user--type pairs. (c) Change against the truthful run for the same seeds with 50\% strategic users ($\delta=0.5$; mean $\pm$ s.d. over 10 seeds).}
+\label{fig:pac}
+\end{figure}
+
+\subsection{Defences against false reports}\label{sec:def}
+All defences are platform-side and use only information a platform could plausibly have.
+\begin{itemize}
+\item \emph{Trimming} drops reports above a Tukey fence ($Q_3+1.5\,\mathrm{IQR}$) of the reports received for the same task type. In the per-cell rule, \emph{median} aggregation replaces the maximum report in a cell.
+\item \emph{Spot checks} verify each report with probability 0.1, for example against a receipt. A caught user's reports are discarded and ignored thereafter; \emph{audit+ban} also stops offers to that user for one week.
+\item \emph{Ignore} discards all reports (CMAB).
+\end{itemize}
+Results are in Fig.~\ref{fig:def}, with 50\% strategic users ($\delta=0.5$) against truthful runs under the same defence.
+\begin{itemize}
+\item \emph{Per-cell rival-offer learning} (D1 rule).
+  \begin{itemize}
+  \item Median aggregation barely helps: the profit loss is 6.6\% versus 6.9\%. Honest users who share a cell report the same payment, and most cells receive a single report.
+  \item Auditing 10\% of reports cuts the loss to 0.4\%. The liar and honest cohorts' gains shrink from 12.8\% and 11.3\% to 1.7\% and 1.8\%.
+  \item No defence lowers truthful-run profit, because truthful reports are never flagged and their median equals their maximum.
+  \end{itemize}
+  This is the cheapest effective defence in our study.
+\item \emph{PACMAB.}
+  \begin{itemize}
+  \item Trimming is weak: liars still lose 33\% and profit still falls from 141 to 117. When half the users inflate, inflated reports set the fence.
+  \item Audits catch 96--97\% of liars and bring the perception overshoot back to its truthful level.
+  \item But audited platforms then ignore half the users' reports, and that half of the market behaves like CMAB. Profit more than doubles (315 against 139 truthful), and honest users lose 25--27\%.
+  \end{itemize}
+  The defence that maximises platform profit is to ignore reports altogether, which is the reverse of PACMAB's premise in our setting.
+\end{itemize}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/defences.pdf}
+\caption{Defences against inflated reports ($M=2$, 10 seeds). (a, b) PACMAB: joint profit with truthful and 50\% inflating users, and cohort earnings relative to the truthful run under the same defence. (c) D1 per-cell rival-offer learning: change in platform profit and cohort earnings from 50\% inflation.}
+\label{fig:def}
+\end{figure}
+
+%%ADAPTIVE%%
+
+\subsection{Do forward-looking Q-learners punish? (RQ2)}\label{sec:ir}
+We apply Calvano et al.'s impulse-response test~\cite{calvano2020ai} to the converged greedy policies on the real-data payoff bank.
+\begin{itemize}
+\item From the limit path, one platform is forced for one period to its static best response to its rivals' current prices. Then both platforms follow their greedy policies.
+\item We compare against the path without the deviation and count only cases where the deviation raises one-period profit. This holds in 10 of 20 platform--seed cases for $M=2$; the others are already static best responses.
+\end{itemize}
+Results are in Fig.~\ref{fig:ir}.
+\begin{itemize}
+\item \emph{Forward-looking learners punish} ($M=2$). After a profitable deviation, rivals raise their pay level the next period in 60\% of cases, by $+0.12$ on average. The deviator's initial gain of 11.0 per hour becomes a discounted loss of 13.0 ($\gamma=0.95$, 15 periods). The path returns to the pre-deviation cycle within 25 periods in half of the cases.
+\item \emph{Myopic learners do not.} Rivals raise pay in only 10\% of cases, and the deviation stays profitable (discounted gain $+20.0$).
+\item \emph{More platforms.} With $M=4$, punishment is stronger: rivals raise pay in 71\% of cases, and the discounted gain is $-16.0$ against $+31.0$ for myopic learners. With $M=3$ it is weak: 32\% of cases, and the gain stays positive at $+17.2$.
+\end{itemize}
+Together with the memoryless control (Table~\ref{tab:q}), this closes RQ2. Low pay can be reached without memory, but the forward-looking learners' low pay is \emph{also} supported by reward--punishment behaviour for $M=2$ and $M=4$. This is Calvano et al.'s signature of algorithmic collusion, here on the buyer side.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/impulse.pdf}
+\caption{Impulse response of converged Q-learners on real data. (a) Rivals' pay level after a one-period deviation, relative to the no-deviation path. (b) Deviator's cumulative discounted profit gain. Only cases with a profitable one-period deviation are included.}
+\label{fig:ir}
+\end{figure}
+
+%%RQ4%%

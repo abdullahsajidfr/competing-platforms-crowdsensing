@@ -1,0 +1,68 @@
+{
+ "M2": {
+  "n_all": 20,
+  "n": 10,
+  "gain0": 10.971312135742622,
+  "disc_gain": -12.976349487050058,
+  "share_unprofitable": 0.4,
+  "rival_raise_next": 0.12000000000000002,
+  "share_rival_raises": 0.6,
+  "returned": 0.5,
+  "periods_to_return": 13.9
+ },
+ "M2_myopic": {
+  "n_all": 20,
+  "n": 10,
+  "gain0": 23.853016842054508,
+  "disc_gain": 20.01347921897817,
+  "share_unprofitable": 0.1,
+  "rival_raise_next": -0.019999999999999997,
+  "share_rival_raises": 0.1,
+  "returned": 0.6,
+  "periods_to_return": 10.8
+ },
+ "M3": {
+  "n_all": 30,
+  "n": 22,
+  "gain0": 31.082229934761166,
+  "disc_gain": 17.21731651870101,
+  "share_unprofitable": 0.2727272727272727,
+  "rival_raise_next": -2.523234146875356e-18,
+  "share_rival_raises": 0.3181818181818182,
+  "returned": 0.2727272727272727,
+  "periods_to_return": 18.818181818181817
+ },
+ "M3_myopic": {
+  "n_all": 30,
+  "n": 21,
+  "gain0": 21.064045873664213,
+  "disc_gain": 13.01793648528378,
+  "share_unprofitable": 0.23809523809523808,
+  "rival_raise_next": 0.038095238095238085,
+  "share_rival_raises": 0.42857142857142855,
+  "returned": 0.47619047619047616,
+  "periods_to_return": 14.333333333333334
+ },
+ "M4": {
+  "n_all": 40,
+  "n": 24,
+  "gain0": 25.978316290378046,
+  "disc_gain": -15.96418268279396,
+  "share_unprofitable": 0.5,
+  "rival_raise_next": 0.125,
+  "share_rival_raises": 0.7083333333333334,
+  "returned": 0.20833333333333334,
+  "periods_to_return": 21.041666666666668
+ },
+ "M4_myopic": {
+  "n_all": 40,
+  "n": 30,
+  "gain0": 17.63658307716663,
+  "disc_gain": 31.032714617749665,
+  "share_unprofitable": 0.13333333333333333,
+  "rival_raise_next": -0.020000000000000004,
+  "share_rival_raises": 0.26666666666666666,
+  "returned": 0.4666666666666667,
+  "periods_to_return": 14.4
+ }
+}
