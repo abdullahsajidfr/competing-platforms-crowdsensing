@@ -27,7 +27,10 @@ Adaptation to our city
 
 Defences (platform side): 'none', 'trim' (Tukey fence on reports per type), 'audit' (spot-check a share of
 reports; caught users' reports are discarded and ignored), 'audit_ban' (audit + no offers for a week),
-'ignore' (perceptions off = CMAB of the paper), and 'audit_correct' (R-PACMAB, ours: a spot check reveals the
+'ignore' (perceptions off = CMAB of the paper), 'consistency' (verification-free, ours: a platform compares a
+user's reported rival payments with the payments at which that user actually accepts its own offers, estimates
+the user's inflation factor from this revealed-preference inconsistency and deflates the user's reports by it; it
+uses only reports, own offers and accept/reject outcomes), and 'audit_correct' (R-PACMAB with an oracle: a spot check reveals the
 true payment, the platform estimates the user's inflation factor rho_k = report / true payment and deflates that
 user's stored and future reports by it; the factor is re-estimated at every audit, so time-varying lies are tracked).
 
@@ -45,7 +48,8 @@ class PacmabSim:
                  beta=1.0, b=5.0, V=20.0, rho=0.5, cell_km=0.5, Z=3, P=20, ucb_c=2.0, win_thr=0.5,
                  defence="none", audit_p=0.1, ban_hours=168, adaptive=False, perceptions=True,
                  effort_noise=0.2, mu_eps=0.99, track_every=24, window=10, bypass=0.05, prune="pmf",
-                 adapt_block=24, deltas=(0.0, 0.25, 0.5, 1.0), lie_start=0):
+                 adapt_block=24, deltas=(0.0, 0.25, 0.5, 1.0), lie_start=0,
+                 cons_win=10, cons_min=3, rho_max=4.0, liar_consistent=False, deflate_c=1.15):
         self.city, self.M, self.B = city, M, budget
         self.b, self.V, self.rho, self.cell_km = b, V, rho, cell_km
         self.Z, self.P, self.c_ucb, self.thr = Z, P, ucb_c, win_thr
@@ -55,6 +59,8 @@ class PacmabSim:
         self.window, self.bypass, self.prune = window, bypass, prune
         self.adapt_block, self.DL = adapt_block, np.asarray(deltas, float)
         self.lie_start = lie_start; self.wk_earn = {}
+        self.cons_win, self.cons_min, self.rho_max = cons_win, cons_min, rho_max
+        self.liar_consistent = liar_consistent
         self.rng = np.random.default_rng(1000 + seed)
         G = city.G; N = len(city.users); self.N = N
         # ---- users (same draws and nesting as the D1 Mesa model for a given seed)
@@ -97,6 +103,12 @@ class PacmabSim:
         self.theta = np.zeros((M, M, N))                                  # theta[j, i, k]: j's perception of i
         self.flag = np.zeros((M, N), bool); self.ban_until = np.zeros((M, N))
         self.corr = np.ones((M, N)); self.caught = np.zeros((M, N), bool)   # R-PACMAB inflation estimates
+        # consistency defence: raw (uncorrected) reports and the ratios report / own accepted payment
+        self.rawbuf = np.full((M, N, Z, window), np.nan); self.theta_raw = np.zeros((M, M, N))
+        self.cratio = [[[] for _ in range(N)] for _ in range(M)]
+        self.claim = np.zeros((M, N, Z))                                  # last report each user sent to j, per type
+        if defence == "deflate":                                          # placebo: same factor for every user
+            self.corr[:] = deflate_c
         self.rep_log = [[[] for _ in range(Z)] for _ in range(M)]
         self.t = 0; self.rec = []; self.track_every = track_every; self.perc_trace = []
         self.earn = np.zeros(N); self.earn_window = np.zeros(N); self.measuring = True
@@ -197,6 +209,8 @@ class PacmabSim:
         for k in active:
             actf[k] = True; self.n_act[k] += 1
             off = offers[k]
+            if self.liar_consistent and self.delta[k] > 0:            # keep the lie consistent: never accept j below
+                off = [o for o in off if o[2] >= self.claim[o[0], k, o[4]]]   # what one told j the rival pays
             if not off:
                 continue
             est = np.array([pay - self.Chat[k, dd] + self.beta[k] * (jj == self.home[k]) for jj, g, pay, dd, z, p in off])
@@ -220,6 +234,8 @@ class PacmabSim:
             self.A[jw, k, zw, pw] += 1
             self.Uhat[jw, k, zw, pw] += (u - self.Uhat[jw, k, zw, pw]) / self.A[jw, k, zw, pw]
             self.gwin[jw, k, zw] += 1
+            if self.defence == "consistency":
+                self._consistency(jw, k, zw, payw)
             spend[jw] += payw; revenue[jw] += rev; accepted[jw] += 1; covered[gw] = True
             rep = (1 + (self.delta[k] if self.t >= self.lie_start else 0.0)) * payw
             for jj, g, pay, dd, z, p in off:
@@ -270,6 +286,13 @@ class PacmabSim:
                 if ratio > 1.001:
                     self.caught[j, k] = True
             rep = rep / self.corr[j, k]
+        self.claim[j, k, z] = rep
+        if self.defence == "deflate":
+            rep = rep / self.corr[j, k]
+        if self.defence == "consistency":
+            pos = self.bpos[j, k, z] % self.window
+            self.rawbuf[j, k, z, pos] = rep; self.theta_raw[j, i, k] = max(self.theta_raw[j, i, k], rep)
+            rep = rep / self.corr[j, k]
         if self.defence == "trim":
             log = self.rep_log[j][z]; log.append(rep)
             if len(log) >= 20:
@@ -278,6 +301,26 @@ class PacmabSim:
                     return
         self.buf[j, k, z, self.bpos[j, k, z] % self.window] = rep; self.bpos[j, k, z] += 1
         self.theta[j, i, k] = max(self.theta[j, i, k], rep)
+
+    def _consistency(self, j, k, z, pay):
+        """Revealed-preference check, using only what platform j observes: k just accepted j's offer `pay` for
+        type z, while k's recent reports claim the rival pays median(raw). A truthful user who takes j's offer
+        usually does so because j outbid the rival, so median(raw) / pay is at most about 1. A user who inflates by
+        rho shows a ratio near rho. j estimates rho_hat = clip(median of the last `cons_win` ratios, 1, rho_max)
+        and deflates all of k's stored and future reports by it."""
+        raw = self.rawbuf[j, k, z]
+        if np.isnan(raw).all() or pay <= 0:
+            return
+        r = self.cratio[j][k]; r.append(float(np.nanmedian(raw)) / pay)
+        if len(r) > self.cons_win:
+            del r[0]
+        if len(r) < self.cons_min:
+            return
+        new = float(np.clip(np.median(r), 1.0, self.rho_max))
+        if abs(new - self.corr[j, k]) > 1e-3:
+            self.corr[j, k] = new
+            self.buf[j, k] = self.rawbuf[j, k] / new; self.theta[j, :, k] = self.theta_raw[j, :, k] / new
+            self.caught[j, k] = new > 1.05
 
     def perception_error(self):
         """Signed and absolute gap between j's perception of rival i's willingness to pay for user k

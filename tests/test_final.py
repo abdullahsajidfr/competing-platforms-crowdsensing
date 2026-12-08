@@ -76,3 +76,28 @@ def test_rpacmab_leaves_truthful_reports_unchanged(city):
     s = PacmabSim(city, M=2, seed=4, defence="audit_correct", audit_p=1.0)
     s._report(0, 1, 7, 0, 3.0, 3.0)
     assert np.isclose(np.nanmax(s.buf[0, 7, 0]), 3.0) and np.isclose(s.corr[0, 7], 1.0)
+
+
+def test_consistency_check_cancels_constant_lie(city):
+    """Proposition 3(ii): on the same history, a liar's corrected reports equal a truthful user's."""
+    out = []
+    for rho in (1.0, 1.5):
+        s = PacmabSim(city, M=2, seed=4, defence="consistency")
+        k, z = 5, 1
+        for _ in range(3):
+            s._report(0, 1, k, z, rho * 4.0, 4.0)          # rival pays 4, report rho * 4
+        for _ in range(3):
+            s._consistency(0, k, z, 3.5)                    # k accepts our offer of 3.5
+        out.append((s.corr[0, k], np.nanmedian(s.buf[0, k, z])))
+    (c_t, b_t), (c_l, b_l) = out
+    assert np.isclose(c_l, 1.5 * c_t) and np.isclose(b_l, b_t) and np.isclose(b_t, 3.5)
+
+
+def test_consistency_check_leaves_truthful_ratio_below_one(city):
+    """A truthful user who is won above the reported rival pay gets no correction (estimate clipped at 1)."""
+    s = PacmabSim(city, M=2, seed=4, defence="consistency")
+    for _ in range(3):
+        s._report(0, 1, 7, 0, 4.0, 4.0)
+    for _ in range(3):
+        s._consistency(0, 7, 0, 4.5)
+    assert np.isclose(s.corr[0, 7], 1.0) and np.isclose(np.nanmax(s.buf[0, 7, 0]), 4.0)

@@ -1,0 +1,373 @@
+\documentclass[12pt,draftcls,onecolumn]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\DeclareMathOperator{\med}{med}
+\DeclareMathOperator{\clip}{clip}
+\renewcommand{\ttdefault}{cmtt}
+\begin{document}
+
+\title{Competing Crowdsensing Platforms and Users Who Lie:\\ Testing and Repairing PACMAB on Real Mobility Traces}
+\author{Abdullah Sajid (27100144) and Mishal Sagar (27100166)\\
+EE567/CS6315 Multiagent Systems, Lahore University of Management Sciences\\
+Final report. Code and data: \url{https://github.com/abdullahsajidfr/competing-platforms-crowdsensing}}
+\maketitle
+
+\begin{abstract}
+In mobile crowdsensing, apps pay smartphone users to collect data, and several apps often compete for the same users. PACMAB, a recent learning scheme for this setting, lets each app learn what its rivals pay by asking users who turn it down: ``which offer did you take, and for how much?'' Its analysis assumes that users answer truthfully. We ask what happens when they do not, and how an app can protect itself without any extra information.
+
+We run PACMAB in an agent-based simulation of 300 users moving along real Beijing taxi and pedestrian traces. We prove that inflated answers push an app's estimate of its rival above the rival's true value, where it stays, and that a large enough lie makes a rival give up on the liar. In simulation, when half of the users inflate by 50\%, apps lose 16--20\% of their profit and 10--17\% of social welfare, and the liars themselves earn 41--52\% less.
+
+We then propose a consistency check that uses only what an app already sees: the user's answers, the app's own offers, and which of them the user accepted. A user who claims that the rival pays 6 but accepts our offer of 4.5 contradicts their own answer. The app turns these contradictions into an estimate of how much the user inflates and divides the user's answers by it. We prove that this cancels a constant inflation factor exactly along any history of offers and choices, and that a liar can avoid detection only by turning down offers that pay more than the rival. With half of the users lying, the check earns apps 70--83\% more profit than PACMAB, with 37--53\% more welfare and 50--65\% more covered cells, in every one of 10 seeds for 2, 3 and 4 apps. Lies now cost apps 6--8\% of profit instead of 16--20\%. Lying never pays for users: plain liars earn 7--9\% less than when truthful, and liars who hide their lie earn 82--89\% less. The check also changes PACMAB when everyone is truthful: apps bid less cautiously, which raises profit and welfare but also raises the share of offers lost to a rival from 5\% to 18\% with two apps.
+\end{abstract}
+
+% ======================================================================
+\section{Introduction}
+\subsection{Motivation}
+Mobile crowdsensing (MCS) uses people instead of fixed sensors. An app posts small sensing tasks, such as a noise or air-quality reading at a street corner, and smartphone users who pass nearby do them for a payment~\cite{yang2012crowdsourcing}. In practice several apps compete for the same users, and each user can do only one task at a time~\cite{li2021mp,dongare2026pacmab}. So an app that wants a user must beat its rivals' offers, but it cannot see those offers.
+
+PACMAB~\cite{dongare2026pacmab} solves this by learning from the users. When a user turns an app down, the user tells the app which rival offer they took and how much it paid. The app keeps these answers, builds an estimate of what each rival pays each user, and stops making offers that it expects to lose. This cuts wasted offers sharply. But the answers are free to give and impossible for the app to check: the app never sees the rival's payment. PACMAB's analysis therefore assumes that users answer truthfully (Assumption~2 of~\cite{dongare2026pacmab}). A self-interested user has a reason to break it: if the user says the rival pays more than it does, the app may raise its next offer.
+
+This report studies PACMAB without that assumption. We first show what lies do to PACMAB. We then propose a fix that, unlike audits or receipts, needs no information the app does not already have.
+
+\subsection{Research questions}
+\begin{itemize}
+\item \textbf{RQ1.} What happens to PACMAB when users inflate the rival offers they report? Who gains and who loses?
+\item \textbf{RQ2.} Can an app undo inflated reports using only information it already has, and what does this cost?
+\item \textbf{RQ3.} Once apps use such a check, does lying still pay for users, and do users who learn end up telling the truth?
+\end{itemize}
+
+\subsection{Contributions}
+\begin{enumerate}
+\item \emph{PACMAB on real mobility.} We implement PACMAB (personalised offers, a UCB bandit per app, pruning of offers that are expected to lose, users who learn their effort) on one week of real Beijing taxi and pedestrian traces. With truthful users it reproduces the paper's main advantages over its learning benchmark CMAB: offers lost to a rival fall from 40\% to 5\% and accepted offers rise from 60\% to 92\% (Section~\ref{sec:rq1}).
+\item \emph{What lies do (RQ1).} We prove that inflated reports push an app's estimate of a rival above the rival's true value for good, which removes the premise of PACMAB's convergence result (Proposition~\ref{prop:overshoot}), and that a large enough lie makes a rival give up on the liar (Proposition~\ref{prop:exit}). In simulation apps lose 16--20\% of profit and liars lose 41--52\% of their earnings.
+\item \emph{A check that needs no extra information (RQ2).} We propose PACMAB-C, which compares each user's reports with the payments at which that user accepts the app's own offers, estimates the user's inflation factor, and divides the user's reports by it. We prove that the estimate scales exactly with the lie, so a constant lie cancels (Proposition~\ref{prop:cancel}). In simulation PACMAB-C beats PACMAB on profit, welfare and coverage in all 30 seed comparisons with liars.
+\item \emph{Lying does not pay (RQ3).} We prove that a liar can avoid detection only by rejecting offers that pay more than the rival (Proposition~\ref{prop:hide}). In simulation every lying strategy earns users less than the truth. Users who learn by trial and error, however, do not discover this within 20--40 weeks; PACMAB-C protects apps anyway.
+\end{enumerate}
+
+\subsection{Related work}
+\textbf{Single-platform incentives.} Yang et al.~\cite{yang2012crowdsourcing} model one platform as a Stackelberg leader that sets a reward and users as followers who choose how much to sense, and design a truthful auction (MSensing) for the user-centric case. Our users are also followers who react to posted offers.
+
+\textbf{Several platforms.} Li et al.~\cite{li2021mp} study platforms that compete or cooperate for the same participants as a two-stage Stackelberg game with Nash competition among the platforms. They assume platforms know the game. PACMAB~\cite{dongare2026pacmab} drops that assumption: each platform runs a combinatorial UCB bandit~\cite{auer2002ucb,chen2013cmab} over personalised contracts and keeps \emph{perceptions} of its rivals, built from users' reports, in the spirit of hypergames~\cite{bennett1977hypergames}, where each player may see a different game. The paper reports 99.1\% of the optimal welfare and 99.8\% task completion, against 52.9\% of the optimal welfare for CMAB, the same bandit without perceptions. Its convergence result (Theorem~1) assumes truthful reports (Assumption~2), and the proof needs the perceived rival payment never to exceed the rival's true value.
+
+\textbf{Revealed preference.} The idea that choices reveal preferences, and can contradict what someone says, goes back to Samuelson~\cite{samuelson1938}. Our check applies it to one simple contradiction: accepting an offer that is lower than the rival payment one reported.
+
+\textbf{Simulation and data.} We use real taxi traces from T-Drive~\cite{yuan2010tdrive} and pedestrian traces from GeoLife~\cite{zheng2010geolife}, and the Mesa agent-based framework~\cite{kazil2020mesa}; CrowdSenSim~\cite{fiandrino2017crowdsensim} is a related MCS simulator.
+
+% ======================================================================
+\section{Model}\label{sec:model}
+\subsection{City and users}
+Central Beijing is split into $|\mathcal G|=1368$ square cells of 500\,m. Time runs in hours $t=1,2,\dots$, and one real week (168 hours) is replayed. There are $N=300$ users (200 taxis, 100 pedestrians); in hour $t$, user $k$'s real trace passes through a set of cells, and the user can do a task in any of these cells or a neighbouring one. A task on the route needs no detour ($d=0$); a task in a neighbouring cell needs a detour of $d=0.5$\,km. Doing a task costs user $k$ an effort
+\[e_k(d)=c_k+\kappa_k d+\varepsilon,\qquad \varepsilon\sim\mathcal N(0,0.2^2),\]
+floored at zero, where $c_k$ is a per-task cost and $\kappa_k$ a cost per km of detour (Table~\ref{tab:params}). Users do not know their effort in advance and learn it from experience. 20\% of users are \emph{loyal}: they get a bonus $\beta=1$ for working for their favourite app $h_k$. Each user does at most one task per hour.
+
+\subsection{Apps, tasks and offers}
+There are $M\in\{2,3,4\}$ apps (platforms) $j$. App $j$ values cell $g$ by a weight $w_{jg}\in[0,1]$ derived from observed taxi or pedestrian activity, and has a budget of $B=300$ per hour. A reading by user $k$ in cell $g$ is worth
+\[v_{jk}(g)=\bar v\,w_{jg}\,(1+q_{jk}),\qquad \bar v=\tfrac{20}{3},\]
+to app $j$, where the quality $q_{jk}$ is drawn around a user-specific mean $\mu_{jk}\sim U[0,1]$ that the app does not know. Cells are grouped into three task types $z\in\{0,1,2\}$ by the app's weight (low, medium, high). Payments come from a common grid of 20 levels, $P_p=0.5(p+1)$ for $p=0,\dots,19$, that is $0.5,1,\dots,10$.
+
+\textbf{One hour.} Each hour has three steps.
+\begin{enumerate}
+\item \emph{Offers.} Each app sends each active user at most one offer $\langle k,z,p\rangle$: a task of type $z$ in a free cell the user can reach, at payment $P_p$. The app never offers more in total than its budget.
+\item \emph{Choices.} Each user takes the offer with the highest expected payoff, $P_p-\hat e_k(d)+\beta\,\mathbf 1[j=h_k]$, where $\hat e_k$ is the user's current effort estimate, or rejects all offers if all payoffs are negative. New users sometimes pick an offer at random to learn their effort.
+\item \emph{Reports.} If user $k$ takes rival $i$'s offer at payment $P$, every other app $j$ that made an offer is told the winner and a payment
+\begin{equation}
+r=\rho_k P,\qquad \rho_k\ge1.\label{eq:report}
+\end{equation}
+A truthful user has $\rho_k=1$; this is PACMAB's Assumption~2. A \emph{liar} has $\rho_k>1$; we use $\rho_k=1.5$ (also $2$). The report never changes what the user is paid.
+\end{enumerate}
+
+\textbf{Payoffs.} If user $k$ does a task for app $j$ in cell $g$ at payment $P$, the app gains $v_{jk}(g)-P$ and the user gains $P-e_k(d)$, plus the loyalty bonus if $j=h_k$. Payments are transfers, so the social welfare of an hour is
+\[W=\sum_{\text{tasks done}}\big(v_{jk}(g)-e_k(d)\big).\]
+We also report the number of \emph{cells covered} per hour, the \emph{completion} rate (accepted offers divided by all offers) and the \emph{collision} rate (offers lost to a rival divided by all offers). PACMAB's aim is high completion and few collisions.
+
+\subsection{PACMAB}
+Each app runs the following learner for each user $k$, task type $z$ and payment level $p$.
+\begin{itemize}
+\item \emph{Bandit.} $\hat u^j_{k,z,p}$ is the average profit of the offer when accepted, and $L^j_{k,z,p}$ counts how often it was made. The app ranks offers by the upper confidence bound
+\[\mathrm{UCB}^j_{k,z,p}(t)=\hat u^j_{k,z,p}+2\sqrt{\frac{\ln t}{L^j_{k,z,p}}}\]
+and picks offers greedily in this order, one per user and one per cell, within the budget.
+\item \emph{Perception of rivals.} The app keeps the last 10 reported rival payments for user $k$ and type $z$ in a window $R^j_{k,z}$. Its estimate of the chance that payment $P_p$ beats the rival is the share of reports below it,
+\begin{equation}
+\hat\pi^j_{k,z}(p)=\frac{1}{|R^j_{k,z}|}\sum_{r\in R^j_{k,z}}\mathbf 1[r<P_p],\label{eq:win}
+\end{equation}
+set to 1 when the window is empty.
+\item \emph{Pruning.} The app does not make an offer with $\hat\pi^j_{k,z}(p)<0.5$, an offer it expects to lose. To keep learning, it ignores this rule for a user with probability 0.05 per hour. It also drops payments that users have rejected as too low and offers it has learnt are unprofitable.
+\end{itemize}
+\emph{CMAB} is the same learner without perceptions and pruning. It is the paper's main learning benchmark.
+
+Two details differ from the paper. Our budget replaces the paper's task quotas, and we use the window of the last 10 reports instead of the largest report ever seen. With the largest report, a single high payment during early exploration is remembered for ever, and PACMAB covers only 17 cells per hour even with truthful users.
+
+% ======================================================================
+\section{What lies do to PACMAB}\label{sec:theory1}
+PACMAB's convergence proof needs the app's estimate of the rival's payment to approach the rival's true value \emph{from below}: it may rise, but never above the most the rival would pay. Write $\theta^j_{i,k}(t)$ for app $j$'s estimate of what rival $i$ pays user $k$ (the paper uses the largest report so far), $v^i_k$ for the most rival $i$ is willing to pay user $k$, and $P^i_k(t)\le v^i_k$ for what it actually pays.
+
+\begin{proposition}[Lies push the estimate above the truth for good]\label{prop:overshoot}
+Suppose that whenever user $k$ rejects $j$ for $i$ and reports $r_t=\rho_k P^i_k(t)$, app $j$ updates
+\[\theta^j_{i,k}(t+1)=\max\{\theta^j_{i,k}(t),\,r_t\}.\]
+\begin{enumerate}
+\item[(i)] If $\rho_k=1$, then $\theta^j_{i,k}(t)\le v^i_k$ for all $t$, and the error $v^i_k-\theta^j_{i,k}(t)$ never increases.
+\item[(ii)] If $\rho_k>1$ and some report has $P^i_k(s)>v^i_k/\rho_k$, then $\theta^j_{i,k}(t)>v^i_k$ for all $t>s$, and the error $\theta^j_{i,k}(t)-v^i_k\ge\rho_kP^i_k(s)-v^i_k>0$ never goes away. If the rival pays close to its value, the error approaches $(\rho_k-1)v^i_k$.
+\end{enumerate}
+\end{proposition}
+\begin{IEEEproof}
+(i) Every report is at most $v^i_k$, so their running maximum is too, and a running maximum never decreases. (ii) At time $s$ the estimate becomes at least $\rho_kP^i_k(s)>v^i_k$, and a running maximum never decreases.
+\end{IEEEproof}
+The window of the last 10 reports behaves in the same way whenever more than half of the window is inflated above $v^i_k$, because then the median and the 50\% win threshold in~\eqref{eq:win} lie above $v^i_k$.
+
+A too-high estimate does not just make the app pay more. Because PACMAB never makes offers it expects to lose, it can make the app stop bidding for the liar altogether.
+\begin{proposition}[A large lie prices the liar out]\label{prop:exit}
+Two apps compete for one user with effort $e$. Their values satisfy $v_i\ge v_j>e$, and payments lie on a grid with step $\epsilon$. Each app offers only payments above its estimate of the rival's payment and at most its value, outbidding the estimate by one step. An app that wins without receiving a report lowers its payment by one step, but not below $e+\epsilon$.
+\begin{enumerate}
+\item[(i)] With truthful reports, payments rise as in an English auction and settle within $2\epsilon$ of $v_j$. The user keeps about $v_j-e$.
+\item[(ii)] If the user inflates and $j$ is rejected after $i$ paid some $P$ with $\rho P\ge v_j$, then $j$ has no payment left that it believes can win, and stops bidding. $i$ then wins without competition and cuts its payment step by step to $e+\epsilon$. The user keeps about $\epsilon$.
+\end{enumerate}
+\end{proposition}
+\begin{IEEEproof}
+(i) While $j$ can still outbid profitably, the losing app outbids the winner by one step, so payments rise by $\epsilon$ per round until the next outbid would exceed $v_j$. Then $i$ holds the user at a payment in $[v_j-\epsilon,v_j+\epsilon]$. When $i$ cuts its payment, $j$ outbids again unless that exceeds $v_j$, so $i$'s payment stays within $2\epsilon$ of $v_j$. (ii) $j$'s estimate is at least $\rho P\ge v_j$, so every payment it believes can win is above its value, and it stops offering. $i$ then never receives a report and lowers its payment by $\epsilon$ per round down to $e+\epsilon$.
+\end{IEEEproof}
+So under PACMAB a lie turns competition for the liar into a monopoly, and the liar is the one who pays for it. Apps lose too: they either overpay or give up users they could have served profitably.
+
+% ======================================================================
+\section{A consistency check that needs no extra information}\label{sec:check}
+\subsection{The idea}
+An app cannot see what the rival pays. But it does see something the user cannot fake for free: which of its own offers the user accepts. Suppose user $k$ keeps telling app $j$ that the rival pays about 6, and then accepts $j$'s offer of 4.5. If the rival really paid 6, taking 4.5 would make little sense. The ratio $6/4.5=1.33$ is evidence that the user inflates by about a third. If the user is truthful and the rival pays about 4, the user accepts 4.5 and the ratio is $4/4.5<1$, which is no evidence of a lie.
+
+\subsection{PACMAB-C}
+App $j$ keeps, for each user $k$, the raw (uncorrected) report windows $R^j_{k,z}$, a list $X^j_k$ of the last 10 ratios, and an inflation estimate $\hat\rho^j_k$ that starts at 1. Let $\bar\rho=4$ be a safety cap and $\clip(x)=\min\{\max\{x,1\},\bar\rho\}$.
+\begin{enumerate}
+\item \emph{Record a ratio.} Whenever user $k$ accepts $j$'s offer of type $z$ at payment $P_p$ and $R^j_{k,z}$ is not empty, add
+\begin{equation}
+x=\frac{\med R^j_{k,z}}{P_p}\label{eq:ratio}
+\end{equation}
+to $X^j_k$ (keeping the last 10), where $\med$ is the median.
+\item \emph{Estimate the inflation.} Once $X^j_k$ holds at least 3 ratios, set
+\begin{equation}
+\hat\rho^j_k=\clip\big(\med X^j_k\big).\label{eq:rhohat}
+\end{equation}
+\item \emph{Correct the reports.} Every report from $k$, past and future, enters the perception~\eqref{eq:win} as $r/\hat\rho^j_k$.
+\end{enumerate}
+Everything else is PACMAB unchanged. The check uses only the user's reports, the app's own offers and the user's accept or reject decisions, all of which PACMAB already records. Table~\ref{tab:info} compares what each approach needs.
+
+\begin{table}[!htbp]\centering
+\caption{What each approach needs to know, and what it delivers with 50\% liars ($M=2$; changes against truthful PACMAB).}\label{tab:info}
+\begin{tabular}{@{}lllrr@{}}\toprule
+Approach & Uses rival reports? & Needs to verify reports? & Profit & Collisions\\\midrule
+CMAB & no & no & $+279\%$ & 40\%\\
+PACMAB & yes, trusted & no, assumes truth & $-17\%$ & 5\%\\
+PACMAB-C (ours) & yes, corrected & no & $+42\%$ & 17\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why the check cancels a constant lie}
+\begin{proposition}[A constant lie cancels]\label{prop:cancel}
+Fix app $j$, user $k$ and a history: the offers $j$ made to $k$, which of them $k$ accepted, and the rival payments behind $k$'s rejections. Let $X^T$ be the ratios $j$ would record along this history if $k$ were truthful, with median $\bar x=\med X^T$. Now let $k$ report $\rho_kP$ instead, with $1\le\rho_k\le\bar\rho$. Then:
+\begin{enumerate}
+\item[(i)] every ratio is multiplied by $\rho_k$, so $\hat\rho^L=\clip(\rho_k\bar x)$, while a truthful user gets $\hat\rho^T=\clip(\bar x)$;
+\item[(ii)] if $1\le\bar x\le\bar\rho/\rho_k$, the liar's corrected reports equal the truthful user's corrected reports, so $j$'s win estimates~\eqref{eq:win} and offers to $k$ are exactly those for a truthful user;
+\item[(iii)] in general, the liar's corrected reports are $\kappa$ times the truthful user's, with a leftover inflation $\kappa=\rho_k\,\hat\rho^T/\hat\rho^L\in[1,\rho_k]$. The leftover is largest, $\kappa=\rho_k$, when $\rho_k\bar x\le1$, that is when $j$ wins $k$ at payments well above what $k$ reports.
+\end{enumerate}
+\end{proposition}
+\begin{IEEEproof}
+(i) The median is scale-equivariant: $\med(cR)=c\med R$ for any $c>0$. The liar's windows are $\rho_k$ times the truthful windows and the accepted payments are the same, so by~\eqref{eq:ratio} each ratio is $\rho_k$ times the truthful one, and so is their median. (ii) If $\bar x\ge1$ and $\rho_k\bar x\le\bar\rho$, neither clip binds, so $\hat\rho^L=\rho_k\bar x=\rho_k\hat\rho^T$ and $\rho_kr/\hat\rho^L=r/\hat\rho^T$ for every truthful report $r$. (iii) $\rho_kr/\hat\rho^L=\kappa\,r/\hat\rho^T$ by definition. Since $\clip$ is non-decreasing and $\clip(\rho_k y)\le\rho_k\clip(y)$ for $\rho_k\ge1$, we have $\hat\rho^T\le\hat\rho^L\le\rho_k\hat\rho^T$, so $\kappa\in[1,\rho_k]$. If $\rho_k\bar x\le1$, both estimates equal 1 and $\kappa=\rho_k$.
+\end{IEEEproof}
+The proposition compares a liar and a truthful user on the same history. In the simulation the histories differ, because the lie changes $j$'s offers before the first three ratios are collected. This is why some damage remains (Section~\ref{sec:rq2}).
+
+\begin{remark}[The check also corrects truthful PACMAB]
+For a truthful user the median ratio $\bar x$ is often above 1. Reports arrive only in hours when the rival wins, which tend to be hours when it pays a lot, while $j$'s offers are accepted in hours when $j$ wins, including hours when the rival made no offer at all. So the report window overstates what $j$ needs to pay to win. In three pilot seeds ($M=2$) the median estimate was about 1.16 for truthful users and about 1.72 for users who inflate by 1.5. PACMAB-C therefore also lowers truthful users' reports a little. The app bids less cautiously, wins more users more cheaply, and loses more offers to rivals.
+\end{remark}
+
+\subsection{Hiding a lie is costly}
+A liar who wants to keep $\hat\rho^j_k=1$ must never produce a ratio above 1, that is never accept an offer below what they claimed the rival pays.
+\begin{proposition}[A liar must reveal the lie or pay to hide it]\label{prop:hide}
+Consider hours in which user $k$ receives an offer $p$ from $j$ and an offer $P$ from rival $i$, with equal effort and no loyalty bonus, and in which $k$'s window at $j$ has median $\rho_kP$ (the rival's payment, inflated). A truthful user takes $j$'s offer exactly when $p>P$. For a liar with $\rho_k>1$ and an offer with $P<p<\rho_kP$:
+\begin{enumerate}
+\item[(i)] accepting adds the ratio $\rho_kP/p>1$ to $X^j_k$, which moves $\hat\rho^j_k$ towards $\rho_k$;
+\item[(ii)] rejecting keeps the lie hidden but costs the user $p-P>0$ compared with the truthful choice.
+\end{enumerate}
+\end{proposition}
+\begin{IEEEproof}
+(i) follows from~\eqref{eq:ratio}. (ii) The truthful choice is $j$'s offer, worth $p-e$; the liar instead takes $i$'s offer, worth $P-e$.
+\end{IEEEproof}
+We call a liar who always rejects such offers a \emph{consistent liar}: they accept app $j$'s offer of type $z$ only if it is at least their last report to $j$ for type $z$.
+
+% ======================================================================
+\section{Simulation setup}\label{sec:setup}
+Fig.~\ref{fig:data} shows the data. Each run replays the trace week 10 times (1680 hours) and measures the last three weeks, after learning has settled. Every setting uses 10 seeds. A seed fixes users' costs, loyalty and which users lie, so truthful and lying runs with the same seed compare the same people. Liars are 50\% of users unless stated, and the 25\% liar group is a subset of the 50\% group. Changes in profit, welfare and coverage are measured against truthful PACMAB with the same seed; changes in a group's earnings compare the same users. Table~\ref{tab:params} lists the parameters.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/data.pdf}
+\caption{The data: one week of real Beijing traces on the 500\,m grid. (a, b) Where taxis and pedestrians spend time. (c) Number of active users per hour; the gap around hour 115 is missing T-Drive data during the Spring Festival.}
+\label{fig:data}
+\end{figure}
+
+\begin{table}[!htbp]\centering
+\caption{Simulation parameters (main setting in bold).}\label{tab:params}
+\begin{tabular}{@{}ll@{}}\toprule
+City & 1368 cells of 500\,m; one week of traces, replayed\\
+Users & 200 taxis + 100 pedestrians (121 active per hour on average)\\
+Effort & $c_k\sim U[1,3]$; $\kappa_k\sim U[0.5,2]$ (taxis), $U[1,4]$ (pedestrians) per km; noise s.d.\ 0.2\\
+Loyalty & 20\% of users, bonus $\beta=1$ for their favourite app\\
+Liars & \textbf{50\%} (also 25\%) of users; $\rho_k=\mathbf{1.5}$ (also 2)\\
+Apps & $M\in\{\mathbf 2,3,4\}$; budget $B=300$ per hour; value $\bar v\,w_{jg}(1+q_{jk})$, $\bar v=20/3$\\
+PACMAB & 20 payment levels $0.5,\dots,10$; 3 task types; UCB constant 2; win threshold 0.5;\\
+ & window of 10 reports; pruning skipped with probability 0.05\\
+PACMAB-C & ratio list of 10; at least 3 ratios; cap $\bar\rho=4$\\
+Runs & 10 seeds; 10 replayed weeks, last 3 measured\\
+Learning liars & 20 weeks (daily choice of $\rho\in\{1,1.25,1.5,2\}$) or 40 weeks (weekly choice of $\rho\in\{1,1.5\}$)\\
+\bottomrule\end{tabular}
+\end{table}
+
+% ======================================================================
+\section{Results}\label{sec:results}
+Table~\ref{tab:main} gives the main numbers for two apps, Table~\ref{tab:M} for two to four apps, and Table~\ref{tab:pay} the users' side.
+
+\begin{table}[!htbp]\centering
+\caption{Main results, $M=2$ apps (mean of 10 seeds). ``Estimate gap'' is the median of the report window, after correction, minus the rival's true value; positive means the app over-estimates the rival.}\label{tab:main}
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+ & profit/h & welfare/h & cells/h & user pay/h & completion & collisions & estimate gap\\\midrule
+PACMAB, truthful & 136.4 & 356.1 & 48.2 & 1.81 & 92\% & 5\% & $+0.13$\\
+PACMAB, 50\% liars & 113.7 & 320.0 & 44.1 & 1.70 & 92\% & 5\% & $+1.56$\\\midrule
+PACMAB-C, truthful & 206.3 & 452.4 & 68.0 & 2.03 & 80\% & 18\% & $-0.91$\\
+PACMAB-C, 50\% liars & 193.3 & 437.1 & 66.1 & 2.01 & 81\% & 17\% & $-0.53$\\
+PACMAB-C, 50\% consistent liars & 206.8 & 343.3 & 53.5 & 1.12 & 43\% & 7\% & $-0.91$\\\midrule
+CMAB (no reports), truthful & 517.0 & 611.5 & 95.2 & 0.78 & 60\% & 40\% & --\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ1: what lies do to PACMAB}\label{sec:rq1}
+\textbf{With truthful users PACMAB does what it promises.} Against CMAB it cuts collisions from 40\% to 5\%, raises completion from 60\% to 92\%, and more than doubles users' pay per active hour (1.81 against 0.78; Table~\ref{tab:main}). The paper's platform-side gain does not carry over: with budgets instead of task quotas, CMAB's cheap offers to everyone earn apps more (517 against 136 per hour). PACMAB's pruning makes apps compete hard for contested users, which moves money from apps to users.
+
+\textbf{With liars, the estimates go wrong and stay wrong.} Fig.~\ref{fig:time}a shows the gap between the app's estimate and the rival's true value. With truthful users it settles near zero ($+0.1$). With 50\% liars it settles at $+1.6$ and does not come back, as Proposition~\ref{prop:overshoot} predicts.
+
+\textbf{Everybody except honest users loses} (Tables~\ref{tab:main} and~\ref{tab:M}).
+\begin{itemize}
+\item Apps lose 16.6\%, 19.7\% and 16.3\% of profit for $M=2,3,4$; welfare falls 10--17\% and coverage 8--14\%.
+\item Liars lose 41\%, 52\% and 48\% of their earnings. Apps that believe a liar is too expensive stop competing for them, exactly as in Proposition~\ref{prop:exit}.
+\item Honest users gain 16--32\%: the budget that apps no longer spend on liars goes to them.
+\end{itemize}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/time.pdf}
+\caption{Learning over time ($M=2$, mean of seeds 0--2). (a) Median of the app's report window (after correction for PACMAB-C) minus the rival's true value, averaged over user--type pairs; numbers give the final value. (b) Joint profit per hour, weekly means.}
+\label{fig:time}
+\end{figure}
+
+\subsection{RQ2: the consistency check}\label{sec:rq2}
+\textbf{It repairs the estimates.} With PACMAB-C, the estimate gap with liars ends at $-0.5$ instead of $+1.6$ (Fig.~\ref{fig:time}a). The apps' estimates now sit slightly \emph{below} the rival's true value on average, the side that PACMAB's convergence argument needs, although 46\% of individual estimates are still above it.
+
+\textbf{It beats PACMAB in every seed} (Fig.~\ref{fig:main}a, Table~\ref{tab:M}). With 50\% liars, PACMAB-C earns apps 70\%, 83\% and 78\% more profit than PACMAB for $M=2,3,4$, with 37\%, 51\% and 53\% more welfare and 50\%, 63\% and 65\% more covered cells. It is ahead on all three measures in each of the 10 seeds for every $M$.
+
+\textbf{Lies do much less damage} (Fig.~\ref{fig:main}b). Under PACMAB-C, 50\% liars cost apps 6.2\%, 5.9\% and 7.5\% of profit, against 16.6\%, 19.7\% and 16.3\% under PACMAB. Welfare losses shrink from 10--17\% to 3--4\%. The remaining damage comes from the weeks before the check has collected enough ratios (Proposition~\ref{prop:cancel} and the remark after it).
+
+\textbf{The price: more collisions.} PACMAB-C also changes truthful runs: profit rises by 51--61\% and welfare by 27--34\%, and users earn more too (+11 to +24\%). But because apps no longer over-estimate their rivals, they bid less cautiously. Collisions rise from 5\% to 18\% ($M=2$), 30\% ($M=3$) and 38\% ($M=4$), and completion falls from 92\% to 80\%, 68\% and 60\%. With four apps this is close to CMAB's level with two. PACMAB-C sits between PACMAB and CMAB: much more profit and welfare than PACMAB, many fewer collisions than CMAB at $M=2$, and far better pay for users than CMAB.
+
+\textbf{Robustness} ($M=2$).
+\begin{itemize}
+\item With 25\% liars, lies cost PACMAB-C 4.3\% of profit, against 6.6\% for PACMAB.
+\item With liars who double the rival payment ($\rho_k=2$), lies cost PACMAB-C 7.7\% of profit, against 22.7\% for PACMAB.
+\item \emph{Is it just a uniform discount?} Dividing \emph{all} reports by the same factor 1.15 raises truthful profit by a similar amount (+63\%), but with liars it leaves them priced out (they earn 44\% less than under truthful PACMAB), and profit and welfare rise only 29\% and 5\%, against 42\% and 23\% for PACMAB-C. The per-user estimate is what handles liars.
+\end{itemize}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/main.pdf}
+\caption{Main results (10 seeds, mean $\pm$ s.d.). (a) Change against truthful PACMAB with the same seeds, $M=2$. (b) Profit lost because 50\% of users inflate by 50\%, measured within each method: PACMAB with liars against truthful PACMAB, and PACMAB-C with liars against truthful PACMAB-C.}
+\label{fig:main}
+\end{figure}
+
+\begin{table}[!htbp]\centering
+\caption{Two to four apps (mean of 10 seeds). Lie damage is measured within each method. The last three columns compare PACMAB-C with PACMAB when both face 50\% liars; the number of seeds (out of 10) in which PACMAB-C is ahead is in brackets.}\label{tab:M}
+\begin{tabular}{@{}crrrrrrrr@{}}\toprule
+ & \multicolumn{2}{c}{profit lost to lies} & \multicolumn{2}{c}{PACMAB-C, truthful} & \multicolumn{3}{c}{PACMAB-C vs.\ PACMAB, with liars}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-8}
+$M$ & PACMAB & PACMAB-C & profit & collisions & profit & welfare & cells\\\midrule
+2 & $-16.6\%$ & $-6.2\%$ & $+51\%$ & 18\% (5\%) & $+70\%$ [10] & $+37\%$ [10] & $+50\%$ [10]\\
+3 & $-19.7\%$ & $-5.9\%$ & $+57\%$ & 30\% (9\%) & $+83\%$ [10] & $+51\%$ [10] & $+63\%$ [10]\\
+4 & $-16.3\%$ & $-7.5\%$ & $+61\%$ & 38\% (13\%) & $+78\%$ [10] & $+53\%$ [10] & $+65\%$ [10]\\\bottomrule
+\multicolumn{8}{@{}l}{\footnotesize ``PACMAB-C, truthful'': profit change against truthful PACMAB; collisions with PACMAB's in brackets.}
+\end{tabular}
+\end{table}
+
+\subsection{RQ3: does lying pay?}\label{sec:rq3}
+To answer this we compare each liar group with the \emph{same users telling the truth under the same method} (Fig.~\ref{fig:lying}a, Table~\ref{tab:pay}).
+\begin{itemize}
+\item \emph{Plain lying never pays.} Under PACMAB it costs liars 41--52\% of their earnings, because rivals give up on them. Under PACMAB-C the lie is corrected, and the cost shrinks to 7--9\%: lying becomes nearly pointless rather than self-destructive. With $\rho_k=2$ the cost is 13\% under PACMAB-C and 57\% under PACMAB.
+\item \emph{Hiding the lie is far worse.} Consistent liars avoid detection (the check's estimate stays below 1.05 for 98\% of them), but they turn down offers that beat the rival, as Proposition~\ref{prop:hide} predicts. They earn 82--89\% less than when truthful under PACMAB-C, and 75--83\% less under PACMAB. Fewer tasks get done (completion falls to 23--43\%) and welfare falls, so this behaviour hurts everyone.
+\item \emph{So the truth is the best of these strategies} under both methods, and PACMAB-C is the method under which a lie does apps the least harm.
+\end{itemize}
+
+\textbf{Users who learn do not find the truth.} We also let every non-loyal user choose how much to inflate by trial and error: each day (or each week) a user picks an inflation level with an $\epsilon$-greedy bandit ($\epsilon=0.1$) and keeps the one with the best average earnings. Fig.~\ref{fig:lying}b shows that the share of lying users barely falls: after 20 weeks of daily learning, 87\% still lie under PACMAB and 84\% under PACMAB-C; after 40 weeks of weekly learning, 59\% and 58\%. A user's daily earnings vary much more with their route and the hour than with their report, so the cost of lying is too small and noisy for such simple learners to detect. PACMAB-C protects apps anyway: with these learning users it earns 255 per hour against PACMAB's 130 (daily learning) and 295 against 203 (weekly), and generates 51\% and 26\% more welfare (Table~\ref{tab:pay}).
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/lying.pdf}
+\caption{Does lying pay? (a) Earnings of the 50\% liar group against the same users telling the truth under the same method, for $M=2,3,4$ (light to dark). A plain liar always inflates by 50\%; a consistent liar also rejects offers below their own claim. (b) Share of learning users who lie, by week ($M=2$, daily choice, mean of 10 seeds); the dotted line is the share that random exploration alone would produce if every user preferred the truth.}
+\label{fig:lying}
+\end{figure}
+
+\begin{table}[!htbp]\centering
+\caption{The users' side. Top: liars' earnings against telling the truth under the same method (mean of 10 seeds). Bottom: users who learn how much to lie ($M=2$).}\label{tab:pay}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Liars' earnings vs.\ truth & & & $M=2$ & $M=3$ & $M=4$\\\midrule
+PACMAB, plain liars & & & $-41\%$ & $-52\%$ & $-48\%$\\
+PACMAB, consistent liars & & & $-75\%$ & $-82\%$ & $-83\%$\\
+PACMAB-C, plain liars & & & $-7\%$ & $-8\%$ & $-9\%$\\
+PACMAB-C, consistent liars & & & $-82\%$ & $-88\%$ & $-89\%$\\\midrule
+Learning users & \multicolumn{2}{c}{still lying at the end} & profit/h & welfare/h & user pay/h\\\midrule
+PACMAB, daily (20 weeks) & \multicolumn{2}{c}{87\%} & 130.1 & 327.2 & 1.62\\
+PACMAB-C, daily (20 weeks) & \multicolumn{2}{c}{84\%} & 255.1 & 492.5 & 1.96\\
+PACMAB, weekly (40 weeks) & \multicolumn{2}{c}{59\%} & 202.7 & 421.4 & 1.80\\
+PACMAB-C, weekly (40 weeks) & \multicolumn{2}{c}{58\%} & 295.2 & 532.3 & 1.95\\\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================================================================
+\section{Discussion}\label{sec:disc}
+\subsection{Answers to the research questions}
+\begin{itemize}
+\item \textbf{RQ1.} Without truthful reports, PACMAB's estimates of its rivals overshoot and stay too high (Proposition~\ref{prop:overshoot}), which removes the premise of its convergence proof. Because PACMAB only makes offers it expects to win, an over-estimated rival can make an app give up on a user (Proposition~\ref{prop:exit}). With half of the users inflating by 50\%, apps lose 16--20\% of profit, welfare falls 10--17\%, liars lose 41--52\%, and honest users gain 16--32\%.
+\item \textbf{RQ2.} Yes. An app can compare what a user says with what the user accepts. PACMAB-C turns this into a per-user inflation estimate that scales exactly with a constant lie (Proposition~\ref{prop:cancel}). It needs no audits, receipts or data from rivals. With liars it beats PACMAB in all 30 seed comparisons, by 70--83\% in profit and 37--53\% in welfare, and cuts the profit lost to lies from 16--20\% to 6--8\%. The cost is more offers lost to rivals: collisions rise from 5--13\% to 18--38\%, because the check also removes the caution that truthful PACMAB's selective reports create.
+\item \textbf{RQ3.} Lying does not pay. Under PACMAB-C a plain lie is mostly corrected (liars earn 7--9\% less than truthful), and a hidden lie means turning down good offers (82--89\% less), as Proposition~\ref{prop:hide} predicts. Simple learning users do not discover this within 20--40 weeks, because the signal is small next to the noise in their earnings. PACMAB-C does not need them to: it protects apps whether users learn the truth or not.
+\end{itemize}
+
+\subsection{Insights}
+\begin{enumerate}
+\item \emph{How an app uses reports decides whether lies help or hurt.} Under PACMAB, an inflated report does not raise the liar's pay; it makes rivals give up on the liar.
+\item \emph{Choices are evidence.} A report is cheap talk, but accepting an offer is a real decision. Comparing the two is enough to estimate a constant lie, without any outside information.
+\item \emph{Truthful reports are selective, too.} Apps hear about rival payments only when the rival wins, so even honest reports overstate what it takes to win. Correcting for lies and correcting for this selection are the same operation, which is why PACMAB-C also changes truthful outcomes.
+\end{enumerate}
+
+\subsection{Limitations}
+\begin{itemize}
+\item \emph{Liars.} Our liars inflate by a constant factor and never lie about which app won or the task type. Proposition~\ref{prop:cancel} relies on the constant factor; a user who varies the factor over time is tracked only as fast as new ratios arrive. Our learning users are simple bandits; smarter users might learn when lying pays.
+\item \emph{The check's settings.} The ratio list of 10, the minimum of 3 ratios and the cap of 4 are our choices, and we did not test other values.
+\item \emph{Collisions.} PACMAB-C gives up part of PACMAB's main advantage, few collisions, especially with more apps. Where a lost offer is costly (for example with task quotas, as in the PACMAB paper), this trade-off may not be worth it.
+\item \emph{Budgets instead of quotas.} With budgets, CMAB earns apps the most profit, unlike in the paper. PACMAB and PACMAB-C are better for users and for completion, not for app profit.
+\item \emph{Length of runs.} PACMAB-C's profit is still rising at the end of our 10-week runs (Fig.~\ref{fig:time}b), so the measured gap to PACMAB may understate the long-run difference.
+\item \emph{Data.} One week of 2008 traces, replayed. The mobility patterns are real but old and small, and T-Drive has a gap of about 20 hours.
+\end{itemize}
+
+\section{Conclusion}
+PACMAB lets competing crowdsensing apps learn what their rivals pay by asking users, and assumes the users answer truthfully. On real Beijing mobility we showed that without this assumption PACMAB's estimates overshoot for good, liars are priced out, and apps and society lose. We proposed PACMAB-C, a consistency check that compares each user's reports with the offers the same user accepts. It needs no information beyond what PACMAB already records, provably cancels a constant lie, and makes hiding a lie expensive. In simulation it beats PACMAB in every seed for two to four apps, cuts the damage from lies by about two thirds, and leaves no lying strategy that pays. The price is more lost offers, because the check also removes PACMAB's caution towards truthful users. For designers of learning markets, the lesson is simple: when a mechanism learns from what people say, it should also check what they do.
+
+\begin{thebibliography}{99}
+\bibitem{yang2012crowdsourcing} D.~Yang, G.~Xue, X.~Fang, and J.~Tang, ``Crowdsourcing to smartphones: Incentive mechanism design for mobile phone sensing,'' in \emph{Proc. ACM MobiCom}, 2012, pp.~173--184.
+\bibitem{li2021mp} Y.~Li, F.~Li, S.~Yang, Y.~Wu, H.~Chen, K.~Sharif, and Y.~Wang, ``MP-Coopetition: Competitive and cooperative mechanism for multiple platforms in mobile crowd sensing,'' \emph{IEEE Trans. Serv. Comput.}, vol.~14, no.~6, pp.~1864--1876, 2021.
+\bibitem{dongare2026pacmab} S.~J. Dongare, C.~K. Thomas, A.~Ortiz, W.~Saad, and A.~Klein, ``Dynamic hypergame for task assignment in multi-platform mobile crowdsensing under incomplete information,'' arXiv:2605.03569, 2026.
+\bibitem{auer2002ucb} P.~Auer, N.~Cesa-Bianchi, and P.~Fischer, ``Finite-time analysis of the multiarmed bandit problem,'' \emph{Mach. Learn.}, vol.~47, pp.~235--256, 2002.
+\bibitem{chen2013cmab} W.~Chen, Y.~Wang, and Y.~Yuan, ``Combinatorial multi-armed bandit: General framework and applications,'' in \emph{Proc. ICML}, 2013, pp.~151--159.
+\bibitem{bennett1977hypergames} P.~G. Bennett, ``Toward a theory of hypergames,'' \emph{Omega}, vol.~5, no.~6, pp.~749--751, 1977.
+\bibitem{samuelson1938} P.~A. Samuelson, ``A note on the pure theory of consumer's behaviour,'' \emph{Economica}, vol.~5, no.~17, pp.~61--71, 1938.
+\bibitem{yuan2010tdrive} J.~Yuan, Y.~Zheng, C.~Zhang, W.~Xie, X.~Xie, G.~Sun, and Y.~Huang, ``T-Drive: Driving directions based on taxi trajectories,'' in \emph{Proc. ACM SIGSPATIAL GIS}, 2010, pp.~99--108.
+\bibitem{zheng2010geolife} Y.~Zheng, X.~Xie, and W.-Y. Ma, ``GeoLife: A collaborative social networking service among user, location and trajectory,'' \emph{IEEE Data Eng. Bull.}, vol.~33, no.~2, pp.~32--39, 2010.
+\bibitem{kazil2020mesa} J.~Kazil, D.~Masad, and A.~Crooks, ``Utilizing Python for agent-based modeling: The Mesa framework,'' in \emph{Proc. SBP-BRiMS}, 2020, pp.~308--317.
+\bibitem{fiandrino2017crowdsensim} C.~Fiandrino, A.~Capponi, G.~Cacciatore, D.~Kliazovich, U.~Sorger, P.~Bouvry, B.~Kantarci, F.~Granelli, and S.~Giordano, ``CrowdSenSim: A simulation platform for mobile crowdsensing in realistic urban environments,'' \emph{IEEE Access}, vol.~5, pp.~3490--3503, 2017.
+\end{thebibliography}
+\end{document}

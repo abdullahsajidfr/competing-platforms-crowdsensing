@@ -2,7 +2,15 @@
 
 **An agent-based simulation of learning platforms and strategic users**
 
-Abdullah Sajid, Mishal Sagar. LUMS, EE567/CS6315 Multiagent Systems. Final report: [`report_final/main.pdf`](report_final/main.pdf) (D1: [`report_d1/main.pdf`](report_d1/main.pdf)).
+Abdullah Sajid, Mishal Sagar. LUMS, EE567/CS6315 Multiagent Systems.
+
+**Final report: [`report_pacmab/main.pdf`](report_pacmab/main.pdf)** — *Competing Crowdsensing Platforms and Users Who Lie: Testing and Repairing PACMAB on Real Mobility Traces.*
+- RQ1: what inflated rival-offer reports do to PACMAB (apps lose 16-20% of profit; liars lose 41-52%).
+- RQ2: PACMAB-C, a consistency check that compares each user's reports with the offers the same user accepts. It needs no audits or rival data (`defence="consistency"` in `crowdsim/pacmab.py`). With 50% liars it earns 70-83% more profit than PACMAB, with 37-53% more welfare, in every seed for 2-4 apps; the price is more collisions.
+- RQ3: lying never pays under either scheme; learning users do not discover this within 20-40 weeks.
+- Reproduce: `python -m experiments.run_final E7 E8 E12 E13`, then `python report_pacmab/make_figs.py`.
+
+Earlier reports: broader final report [`report_final/main.pdf`](report_final/main.pdf) (tag `report-v1-audit-oracle`), D1 [`report_d1/main.pdf`](report_d1/main.pdf).
 
 Several crowdsensing apps (air quality, traffic, noise, weather) post paid sensing tasks on 500 m cells of central Beijing. Each hour, 300 real users choose one task:
 - 200 taxis from T-Drive;

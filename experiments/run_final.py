@@ -106,6 +106,28 @@ def main(which=("E7", "E8", "E9", "E10")):
               dict(M=2, strategic_share=0.5, delta=1.0, defence="audit_correct")]
         d += [dict(M=2, strategic_share=0.5, delta=0.5, defence="audit_correct", audit_p=a) for a in (0.02, 0.05)]
         cached("E11_rpacmab", run_pac, d, T, burn)
+    if "E12" in which:                                  # verification-free consistency check (ours)
+        c = dict(defence="consistency")
+        d = [dict(M=M, strategic_share=sh, delta=0.5, **c) for M in (2, 3, 4) for sh in (0.0, 0.5)]
+        d += [dict(M=2, strategic_share=0.25, delta=0.5, **c), dict(M=2, strategic_share=0.5, delta=1.0, **c),
+              dict(M=2, strategic_share=0.5, delta=0.5, liar_consistent=True, **c),        # liars who stay consistent
+              dict(M=2, strategic_share=0.5, delta=0.5, liar_consistent=True),             # same liars, vanilla PACMAB
+              dict(M=2, strategic_share=0.5, delta=0.5, defence="audit_correct", audit_p=0.0),   # R-PACMAB, no checks
+              dict(M=2, strategic_share=0.0, defence="deflate"), dict(M=2, strategic_share=0.5, delta=0.5, defence="deflate")]
+        cached("E12_consistency", run_pac, d, T, burn)
+    if "E13" in which:                                  # follow-ups for the consistency check
+        c = dict(defence="consistency")
+        # (1) users who learn whether and how much to lie (daily bandit over delta in {0, .25, .5, 1})
+        cached("E13_adapt", run_pac, [dict(M=2, adaptive=True), dict(M=2, adaptive=True, **c)], 20 * WEEK, 17 * WEEK, True)
+        # (1b) far-sighted learners: weekly choice between truth and 50% inflation
+        wk = dict(adaptive=True, adapt_block=WEEK, deltas=(0.0, 0.5))
+        cached("E13_adapt_week", run_pac, [dict(M=2, **wk), dict(M=2, **wk, **c)], 40 * WEEK, 37 * WEEK, True)
+        # (2) consistent liars for M = 3, 4
+        cached("E13_consistent", run_pac, [dict(M=M, strategic_share=0.5, delta=0.5, liar_consistent=True, **x)
+                                           for M in (3, 4) for x in (dict(), c)], T, burn)
+        # time series of perception error (seeds 0-2)
+        cached("E13_ts", run_pac, [dict(M=2, strategic_share=sh, delta=0.5, **x) for sh in (0.0, 0.5) for x in (dict(), c)],
+               T, burn, True, [0, 1, 2])
     if "E9" in which:
         Ta = 20 * WEEK
         cached("E9_adapt_pacmab", run_pac, [dict(M=2, adaptive=True, defence=x) for x in ("none", "audit_ban")],
