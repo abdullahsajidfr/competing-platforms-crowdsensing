@@ -13,7 +13,8 @@ This notebook covers the work after D1 (see `simulation_full.ipynb` for D1):
 | | Experiment | Question |
 |-|-|-|
 | E7 | Faithful **PACMAB** (Dongare et al., arXiv:2605.03569) on the Beijing traces, truthful vs. inflated reports | RQ1 |
-| E8 | **Defences**: trimming / median, spot-check audits, audit + ban, ignoring reports | RQ1 |
+| E11 | **R-PACMAB (ours)**: relaxes PACMAB's truthful-reporting assumption by auditing 10% of reports and correcting, not discarding, caught users' reports | RQ1 |
+| E8 | **Other defences**: trimming / median, spot-check audits that discard reports, audit + ban, ignoring reports | RQ1 |
 | E9 | **Adaptive reporting**: users learn how much to inflate with a bandit; lying that starts after platforms have learned | RQ1 |
 | IR | **Impulse-response (punishment) test** on the converged Q-learners | RQ2 |
 | E10 | Complete-information benchmarks **COPT, MSensing, MGS (deferred acceptance)** | RQ4 |
@@ -50,7 +51,22 @@ code("""show("pacmab")""")
 md("""**Reading.** Under PACMAB, inflating users *lose* 42-54% of their earnings: an inflated report convinces the rival
 that the user costs more than it is worth, so the rival stops bidding (Proposition 5 in the report). Honest users gain,
 and platforms lose 7-20% of profit. Under the D1 per-cell outbid rule the same lie *paid* (+12.8%).""")
-md("## E8: defences")
+md("""## E11: R-PACMAB, PACMAB without truthful reporting (ours)
+Assumption 2 of PACMAB (truthful reports) is replaced by: users may inflate reports by a private factor, and a platform can
+verify a random share alpha of reports. R-PACMAB estimates the factor from a verified report and deflates that user's stored
+and future reports (Proposition 6 in the report). All changes below are relative to truthful PACMAB with the same seeds and users.""")
+code("""rows = {}
+for M in (2, 3, 4):
+    e = N["E11"][f"M{M}"]
+    for nm, lab in (("vanilla", "PACMAB, 50% liars"), ("rpac", "R-PACMAB, 50% liars"), ("rpac_truth", "R-PACMAB, truthful")):
+        rows[(M, lab)] = {c: e[nm][c] for c in ("profit", "welfare", "cov", "liar", "honest")}
+    rows[(M, "R-PACMAB gain over PACMAB (liars)")] = {"profit": e["gain_profit"], "welfare": e["gain_welfare"], "cov": e["gain_cov"]}
+pd.DataFrame(rows).T.round(1)""")
+code("""show("rpacmab")""")
+md("""**Reading.** With 50% of users inflating by 50%, R-PACMAB earns 18-22% more profit than PACMAB, with 12-21% more welfare
+and 10-17% more coverage, in every seed for M = 2, 3, 4. It stays within 2.4% of truthful PACMAB and keeps PACMAB's 5%
+collision ratio, whereas discarding caught users' reports turns PACMAB into CMAB.""")
+md("## E8: other defences")
 code("""display(Markdown("**PACMAB** (50% inflate vs truthful, same defence)")); display(pd.DataFrame(N["E8_pacmab"]).T.round(2))
 display(Markdown("**D1 rival-offer learning**")); display(pd.DataFrame(N["E8_rival"]).T.round(2))""")
 code("""show("defences")""")

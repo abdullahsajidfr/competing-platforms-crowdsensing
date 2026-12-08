@@ -1,5 +1,5 @@
-\subsection{PACMAB with strategic feedback}\label{sec:pacmab}
-Our rival-offer rule (Section~\ref{sec:rules}) is a per-cell simplification. To test PACMAB itself~\cite{dongare2026pacmab}, we also implement its contract model and learning rules on the same city and users.
+\subsection{PACMAB on our setup}\label{sec:pacmab}
+This subsection and the next are the core of the final report. Our D1 rival-offer rule (Section~\ref{sec:rules}) is a per-cell simplification of PACMAB~\cite{dongare2026pacmab}. Here we implement PACMAB's own contract model and learning rules on the same city and users, show why its truthful-reporting assumption matters, and relax it.
 \begin{itemize}
 \item \emph{Contracts.} Platform $j$ offers user $k$ at most one task per hour, a contract $\langle k,z,p\rangle$. Here $z\in\{0,1,2\}$ is the platform's weight tier of the offered cell (tertiles of $w_{jg}$), and $p$ indexes the common payment grid $P_p=0.5(p+1)$, $p=0,\dots,19$ (20 levels, as in~\cite{dongare2026pacmab}). A task needs one reading. The sum of a platform's offered payments stays within $B_j$, since an accepted offer is binding.
 \item \emph{Values.} A reading by user $k$ in cell $g$ is worth $(1+q)\,w_{jg}V\rho/1.5$ to platform $j$, where the quality $q\sim\mu_{jk}+\mathcal N(0,0.1^2)$ is clipped to $[0,1]$ and $\mu_{jk}\sim U[0,1]$ is unknown to the platform. The expected value of a reading therefore matches the baseline model on average. The platform's true expected revenue from $k$ is $\theta^j_{j,k,z}$.
@@ -36,3 +36,31 @@ Two platforms compete for one user with effort $e$. Their values satisfy $v_i\ge
 (i) While $j$ can still outbid $i$'s last payment profitably, the losing platform outbids the winner's payment by one step, so payments increase by $\epsilon$ per round. The process stops when the next outbid would exceed $v_j$. At that point $i$ holds the user at a payment in $[v_j-\epsilon,v_j+\epsilon]$. $j$ has stopped outbidding, so $i$ receives no further reports and cuts its payment by one step. $j$ then outbids $i$'s new payment unless that would exceed $v_j$, so $i$'s payment stays within $2\epsilon$ of $v_j$. (ii) $j$'s perception is at least $(1+\delta)P\ge v_j$. Every payment above it exceeds $v_j$, so $j$ makes no further offers. $i$ then only wins without reports and cuts its payment by $\epsilon$ each round, down to $e+\epsilon$.
 \end{IEEEproof}
 Proposition~\ref{prop:exit} is the opposite of Proposition~\ref{prop:ic}. Under per-cell outbid learning, an inflated report raises a bounty that the liar (and its neighbours) can still collect. Under perception-pruned learning, a large enough lie convinces a competitor that the user is unaffordable. The lie turns an ascending auction into a monopsony. Also, PACMAB's perceptions are per user, so a lie mainly affects offers to the liar; other users are affected only through the budget. Whether lying pays is therefore a property of how platforms \emph{use} reports, not of the reporting stage alone. We test this in Section~\ref{sec:pacres}.
+
+\subsection{Relaxing truthful reporting: R-PACMAB}\label{sec:rpacmab}
+Propositions~\ref{prop:overshoot} and~\ref{prop:exit} show what goes wrong when Assumption~2 fails. Discarding reports is not a fix: it turns PACMAB into CMAB and gives up the perceptions that make PACMAB work. We replace Assumption~2 by a weaker one and add one step to PACMAB's perception update.
+
+\begin{definition}[Assumption~2$'$: verifiable multiplicative misreporting]
+When user $k$ rejects platform $j$ for rival $i$, whose payment is $P$, it reports $r=\rho_kP$. The factor $\rho_k=1+\delta_k\ge1$ is private to the user and unknown to the platforms. Independently of everything else, platform $j$ can verify the true payment of a report with probability $\alpha\in(0,1]$, for example against a payment receipt.
+\end{definition}
+Assumption~2 is the special case $\rho_k=1$ for all users, which needs no verification ($\alpha=0$).
+
+\textbf{R-PACMAB.} Platform $j$ keeps an inflation estimate $\hat\rho_{jk}$ for each user, starting at $1$. When a report $r$ of true payment $P$ is verified, $j$ sets $\hat\rho^{\mathrm{new}}_{jk}=\max(r/P,1)$ and multiplies every stored report from $k$ (the report window and the max-perception) by $\hat\rho^{\mathrm{old}}_{jk}/\hat\rho^{\mathrm{new}}_{jk}$. Every report from $k$, verified or not, enters the perceptions as $r/\hat\rho_{jk}$. Everything else is PACMAB unchanged. Unlike the audit defence of Section~\ref{sec:def}, a caught user is not ignored; its reports are corrected and used.
+
+\begin{proposition}[R-PACMAB restores truthful perceptions]\label{prop:rpac}
+Assume Assumption~2$'$ and that rivals never pay more than their value (Assumption~1). For platform $j$ and user $k$, let $\tau$ be the index of the first verified report that $j$ receives from $k$.
+\begin{enumerate}
+\item[(i)] $\tau$ is geometric with mean $1/\alpha$, whatever $\rho_k$ is. After $n$ reports, $j$ still uses uncorrected reports from $k$ with probability $(1-\alpha)^n$.
+\item[(ii)] From report $\tau$ on, every stored and every new corrected report equals the true payment. $j$'s perceptions about $k$, both the report window and the max-perception, coincide with those that truthful reports of the same payments would give. In particular, the monotone gap of Proposition~\ref{prop:overshoot}(i), which is the premise of PACMAB's Theorem~1, holds again from $\tau$ on.
+\item[(iii)] If $\rho_k=1$, R-PACMAB never changes a report from $k$. With truthful users it therefore coincides with PACMAB, apart from the cost of the checks.
+\end{enumerate}
+\end{proposition}
+\begin{IEEEproof}
+(i) Each report is verified independently with probability $\alpha$. (ii) At $\tau$, $\hat\rho_{jk}=\rho_kP/P=\rho_k$, because $\rho_k\ge1$. Every report stored so far equals $\rho_k$ times a true payment, so rescaling by $1/\rho_k$ recovers the true payments. The maximum of rescaled reports is the rescaled maximum. Later reports are divided by the same $\rho_k$, and later verifications return the same estimate. Hence the corrected reports are exactly the true payments, and the argument of Proposition~\ref{prop:overshoot}(i) applies. (iii) Every verification returns $\hat\rho_{jk}=1$.
+\end{IEEEproof}
+Two remarks qualify the result.
+\begin{itemize}
+\item Correction needs reports. A platform that has already priced a liar out (Proposition~\ref{prop:exit}) makes no offers to it and receives no reports. PACMAB's own exploration (Assumption~4, and our 5\% skip of perception pruning) keeps sending occasional offers, so $\tau$ is reached in finite time almost surely. Until then the liar bears the cost of Proposition~\ref{prop:exit}.
+\item Correcting perceptions does not erase what the bandit learned before $\tau$. The UCB statistics are re-estimated by exploration, so outcomes return towards the truthful ones gradually, not at once.
+\end{itemize}
+Proposition~\ref{prop:rpac} also changes the user's incentives. A user whose inflation factor is fixed can affect a platform only through reports sent before that platform first checks it. After that, the lie has no effect. Time-varying lies are tracked at the rate of verifications. Section~\ref{sec:rpacres} measures how close this brings PACMAB to its truthful benchmark.

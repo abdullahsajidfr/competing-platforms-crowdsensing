@@ -100,6 +100,12 @@ def main(which=("E7", "E8", "E9", "E10")):
         d2 = [dict(base, strategic_share=sh, **x) for sh in (0.0, 0.5)
               for x in (dict(), dict(report_agg="median"), dict(audit_p=0.1), dict(report_agg="median", audit_p=0.1))]
         cached("E8_def_rival", run_abm, d2, 5 * WEEK, 2 * WEEK)
+    if "E11" in which:                                  # R-PACMAB (ours): audit-and-correct relaxes Assumption 2
+        d = [dict(M=M, strategic_share=sh, delta=0.5, defence="audit_correct") for M in (2, 3, 4) for sh in (0.0, 0.5)]
+        d += [dict(M=2, strategic_share=0.25, delta=0.5, defence="audit_correct"),
+              dict(M=2, strategic_share=0.5, delta=1.0, defence="audit_correct")]
+        d += [dict(M=2, strategic_share=0.5, delta=0.5, defence="audit_correct", audit_p=a) for a in (0.02, 0.05)]
+        cached("E11_rpacmab", run_pac, d, T, burn)
     if "E9" in which:
         Ta = 20 * WEEK
         cached("E9_adapt_pacmab", run_pac, [dict(M=2, adaptive=True, defence=x) for x in ("none", "audit_ban")],

@@ -2,11 +2,12 @@
 \section{Discussion}\label{sec:disc}
 \subsection{Answers to the research questions}
 \begin{itemize}
-\item \textbf{RQ1 (false reports).} It depends on how platforms use reports.
+\item \textbf{RQ1 (PACMAB without truthful reporting).} PACMAB depends on Assumption~2, and the assumption can be relaxed at low cost.
   \begin{itemize}
-  \item Under per-cell outbid learning, inflation raises bounties that everyone in the cell can collect. Liars and honest users both gain about 11--13\% ($M=2$), and platforms lose 7--12\% of profit.
-  \item Under PACMAB's perception pruning, inflation convinces rivals that the liar is unaffordable. Liars lose 42--50\%, honest users gain 16--32\%, and platforms still lose 16--20\%.
-  \item In both cases the platforms pay for the lie, and so does the city through lower coverage. Truthful feedback is therefore a public good that neither mechanism protects on its own.
+  \item Under PACMAB's perception pruning, inflation convinces rivals that the liar is unaffordable. Liars lose 42--50\%, honest users gain 16--32\%, and PACMAB loses 16--20\% of its profit and 10--17\% of its welfare.
+  \item R-PACMAB, which verifies 10\% of reports and corrects the reports of caught users, recovers truthful PACMAB to within 2.4\% on profit and 1\% on welfare and coverage. It beats PACMAB by 18--22\% on profit in every seed for $M=2,3,4$, and makes lying nearly irrelevant to users' earnings.
+  \item Under the D1 per-cell outbid rule, by contrast, inflation raises bounties that everyone in the cell can collect. Liars and honest users both gain about 11--13\% ($M=2$), and platforms lose 7--12\% of profit; a 10\% audit removes this.
+  \item Without verification, platforms pay for the lie under both rules, and so does the city through lower coverage. Truthful feedback is a public good that report-based learning does not protect on its own, but a small share of verified reports is enough to protect it.
   \end{itemize}
 \item \textbf{RQ2 (learned pay).} Q-learning platforms pay below the mixed-Nash level ($\Delta=0.58$ for $M=2$). Users earn 21\% less. The low pay is sustained partly by punishment: rivals raise pay after a profitable deviation and make it unprofitable over time. This is algorithmic collusion on the buyer side, weaker than Calvano et al.'s seller result but with the same signature.
 \item \textbf{RQ3 (coverage).} Low-traffic cells stay almost empty under every pricing rule, as Proposition~\ref{prop:cov} predicts. This includes PACMAB and the complete-information benchmarks. A reserved bonus of $+50\%$ is the only lever that works (18-fold).
@@ -18,7 +19,8 @@
 \item The users' side is a well-behaved potential game. Equilibria are reached in a few sweeps and are near-efficient on real data. The interesting strategic behaviour is on the platforms' side and in the reports.
 \item Feedback-based learning makes the feedback channel part of the game. The same lie helps the liar under one learning rule and hurts it under another. A designer cannot assess a learning rule's robustness to misreporting without simulating how the rule uses reports.
 \item Cheap verification beats robust statistics. Trimming and median aggregation fail exactly when lies are common, because liars set the reference distribution. A 10\% spot check removes almost all of the damage under outbid learning, at no cost when users are truthful.
-\item Under PACMAB, discarding reports helps platforms. In a budget-limited city, perception pruning is a pro-user mechanism: it forces platforms to compete for contested users. This explains why audits that flag many users, or ignoring reports altogether, raise platform profit and lower users' pay.
+\item What a platform does with a caught report matters as much as catching it. Discarding the reports of caught users turns PACMAB into CMAB; correcting them keeps PACMAB intact. A multiplicative lie is identified exactly by one verified report, so a few checks suffice to restore Assumption~2's consequences.
+\item In a budget-limited city, perception pruning is a pro-user mechanism: it forces platforms to compete for contested users. This is why ignoring reports altogether raises platform profit and lowers users' pay, and why R-PACMAB, like PACMAB, earns platforms less than CMAB in our setting.
 \item With binding budgets, the price level trades participation against the number of posted tasks. Raising pay or budget barely changes low-traffic coverage, while a targeted bonus raises it substantially.
 \end{enumerate}
 
@@ -28,15 +30,15 @@
 \item \emph{PACMAB adaptation.} Tasks are cells, task types are weight tiers, the payment grid is shared, and a 5\% perception-exploration step prevents permanent lock-out. The paper does not specify a win-probability threshold or a perception window, so we chose 0.5 and 10 and report sensitivity. Our budget constraint replaces the paper's task quotas. This is the main reason the platform-side ranking differs from the paper's.
 \item \emph{Learning users.} Our adaptive liars use simple $\varepsilon$-greedy bandits with fixed review periods. Smarter users, for example ones that model the platform, may learn to lie only when it pays.
 \item \emph{Price game.} The Nash and joint-profit benchmarks use seed 0's 168-hour bank. For $M=3,4$ we have no mixed Nash equilibrium and use myopic learners as the competitive reference.
-\item \emph{Audits.} We assume a spot check reveals the true payment at no cost. In practice it needs a receipt or a cross-platform protocol.
+\item \emph{Audits and R-PACMAB.} We assume a spot check reveals the true payment at no cost. In practice it needs a receipt or a cross-platform protocol. Proposition~\ref{prop:rpac} assumes a fixed multiplicative lie. R-PACMAB re-estimates the factor at every check, so lies that change slowly are tracked, but we did not test adaptive liars against it, nor lies about the winning platform or task type.
 \end{itemize}
 
 \section{Conclusion}
-We built an agent-based model of competing crowdsensing platforms on real Beijing mobility, proved that users' task choice is a potential game, and showed that report-based learning creates incentives to misreport. Testing both a simple outbid rule and a faithful implementation of PACMAB shows that the consequences of misreporting depend on how platforms use the reports. Lying helps liars under the first rule and backfires under the second, while platforms and coverage lose in both. A cheap audit restores truthful outcomes under outbid learning. Under PACMAB, the more important lever in a budget-limited market is whether perception pruning is used at all.
+We ran PACMAB, the state-of-the-art multi-platform crowdsensing learner, on an agent-based model of real Beijing mobility, and studied its assumption that users report rival offers truthfully. Without that assumption, PACMAB's perception convergence fails, liars price themselves out, and platforms lose 16--20\% of their profit. We relaxed the assumption to reports that may be inflated by any private factor, of which a platform can verify a small random share. Our R-PACMAB corrects the reports of users it catches instead of discarding them. It provably restores truthful perceptions after the first check, and in simulation it beats PACMAB under inflated reports in every seed while costing nothing when users are truthful. The comparison with a simpler outbid rule shows why this matters: the consequences of misreporting depend on how platforms use the reports. One limit remains. With budgets instead of task quotas, platforms earn more by ignoring reports, so the case for PACMAB in such markets rests on its benefits to users and to task completion.
 
 On the pricing side, independent Q-learners hold pay below the competitive level and punish deviations, so algorithmic collusion is a concern for markets that buy data as well as for markets that sell goods. Low-traffic areas stay uncovered unless budget is earmarked for them. For mechanism designers, our results suggest three rules:
 \begin{itemize}
-\item verify a small random share of the feedback the mechanism learns from;
+\item verify a small random share of the feedback the mechanism learns from, and correct, rather than discard, the reports of users who are caught;
 \item earmark budget for coverage goals rather than raising pay across the board;
 \item monitor learned prices with impulse-response tests, not price levels alone.
 \end{itemize}

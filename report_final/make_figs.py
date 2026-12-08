@@ -257,5 +257,63 @@ if have("E10_contract_bench"):
         a_.set_xticks(X); a_.set_xticklabels([n for _, n in order], rotation=60, ha="right"); a_.set_title(ttl)
     ax[0].text(0.02, 0.97, "blue: D1 rules (shared cells)\norange: learned contracts\ngreen: complete information", transform=ax[0].transAxes, va="top", fontsize=5.5)
     save(fig, "rq4")
+
+# ================================================================ E11: R-PACMAB (ours) relaxes Assumption 2
+if have("E11_rpacmab"):
+    E8i = index(load("E8_def_pacmab")); E11 = index(load("E11_rpacmab"))
+    rp = lambda M, sh, delta=0.5, **x: E11[key(dict(M=M, strategic_share=sh, delta=delta, defence="audit_correct", **x))]
+    NUM["E11"] = {}
+    def cmp_(d, T, l25):
+        o = {}
+        for c, f in (("liar", None), ("honest", None), ("profit", "profit_total"), ("welfare", "welfare"), ("cov", "covered_cells")):
+            v = []
+            for s in range(10):
+                if c == "liar":
+                    m = l25[s]["utype"] == "strategic"; v.append(pct(d[s]["earn"][m].sum(), T[s]["earn"][m].sum()))
+                elif c == "honest":
+                    m = d[s]["utype"] == "honest"; v.append(pct(d[s]["earn"][m].sum(), T[s]["earn"][m].sum()))
+                else:
+                    v.append(pct(d[s]["summary"][f], T[s]["summary"][f]))
+            o[c] = float(np.mean(v)); o[c + "_sd"] = float(np.std(v))
+        return o
+    lev = lambda d: {c: summ(d, c) for c in cols + ["flagged"]}
+    for M in (2, 3, 4):
+        T, V, l25 = pac(M, 0.0), pac(M, 0.5), pac(M, 0.25)
+        RT, RL = rp(M, 0.0), rp(M, 0.5)
+        e = NUM["E11"][f"M{M}"] = dict(vanilla=cmp_(V, T, l25), rpac=cmp_(RL, T, l25), rpac_truth=cmp_(RT, T, l25),
+                                       lev_T=lev(T), lev_V=lev(V), lev_RT=lev(RT), lev_RL=lev(RL))
+        for c, f in (("profit", "profit_total"), ("welfare", "welfare"), ("cov", "covered_cells")):
+            v = np.array([pct(RL[s]["summary"][f], V[s]["summary"][f]) for s in range(10)])
+            e[f"gain_{c}"] = float(v.mean()); e[f"gain_{c}_wins"] = int((v > 0).sum())
+    T, l25 = pac(2, 0.0), pac(2, 0.25)
+    AD = E8i[key(dict(M=2, strategic_share=0.5, delta=0.5, defence="audit"))]
+    IG = E8i[key(dict(M=2, strategic_share=0.5, delta=0.5, defence="ignore"))]
+    NUM["E11"]["M2"].update(discard=cmp_(AD, T, l25), cmab=cmp_(IG, T, l25), lev_AD=lev(AD), lev_IG=lev(IG))
+    NUM["E11"]["extra"] = {n: dict(cmp_(d, T, l25), flagged=summ(d, "flagged"), pmed=summ(d, "pmed_signed")) for n, d in (
+        ("s25", rp(2, 0.25)), ("delta1", rp(2, 0.5, 1.0)), ("a002", rp(2, 0.5, audit_p=0.02)), ("a005", rp(2, 0.5, audit_p=0.05)), ("a010", rp(2, 0.5)),
+        ("v_s25", pac(2, 0.25)), ("v_delta1", pac(2, 0.5, delta=1.0)))}
+    _d = rp(2, 0.5, 1.0)                      # delta = 1: whole strategic cohort, as in E7_delta1
+    NUM["E11"]["extra"]["delta1"]["liar_full"] = float(np.mean([pct(_d[s]["earn"][_d[s]["utype"] == "strategic"].sum(),
+                                                         T[s]["earn"][_d[s]["utype"] == "strategic"].sum()) for s in range(10)]))
+    fig, ax = plt.subplots(1, 3, figsize=(7.0, 2.2))
+    X = np.arange(3); E = NUM["E11"]
+    for off, nm, colr, lb in ((-0.2, "vanilla", "C3", "PACMAB"), (0.2, "rpac", "C0", "R-PACMAB (ours)")):
+        ax[0].bar(X + off, [E[f"M{M}"][nm]["welfare"] for M in (2, 3, 4)], 0.4, yerr=[E[f"M{M}"][nm]["welfare_sd"] for M in (2, 3, 4)],
+                  color=colr, label=lb, capsize=1.5, error_kw=dict(lw=0.6))
+    ax[0].set_xticks(X); ax[0].set_xticklabels(["M = 2", "M = 3", "M = 4"]); ax[0].axhline(0, c="k", lw=0.6)
+    ax[0].set_ylabel("% welfare vs. truthful PACMAB"); ax[0].set_title("(a) welfare with 50% inflating users"); ax[0].set_ylim(-22, 11); ax[0].legend(loc="upper center", ncol=2, fontsize=5.8)
+    names = [("vanilla", "PACMAB"), ("discard", "audit+\ndiscard"), ("cmab", "ignore\n(CMAB)"), ("rpac", "R-PACMAB\n(ours)")]
+    X2 = np.arange(len(names)); M2 = E["M2"]
+    for off, c, colr, lb in ((-0.27, "liar", "C3", "inflating cohort"), (0, "honest", "C2", "honest cohort"), (0.27, "profit", "C0", "platform profit")):
+        ax[1].bar(X2 + off, [M2[n][c] for n, _ in names], 0.27, color=colr, label=lb)
+    ax[1].set_xticks(X2); ax[1].set_xticklabels([b for _, b in names]); ax[1].axhline(0, c="k", lw=0.6)
+    ax[1].set_ylabel("% vs. truthful PACMAB"); ax[1].set_title("(b) who pays for the lie (M = 2)"); ax[1].legend(fontsize=5.5, loc="upper left")
+    al = [0.0, 0.02, 0.05, 0.10]; ex = E["extra"]
+    prof = [E["M2"]["vanilla"]["profit"], ex["a002"]["profit"], ex["a005"]["profit"], ex["a010"]["profit"]]
+    liar = [E["M2"]["vanilla"]["liar"], ex["a002"]["liar"], ex["a005"]["liar"], ex["a010"]["liar"]]
+    ax[2].plot(al, prof, "o-", ms=3, color="C0", label="platform profit"); ax[2].plot(al, liar, "s-", ms=3, color="C3", label="inflating cohort")
+    ax[2].axhline(0, c="k", lw=0.6); ax[2].set_xlabel("audit probability $\\alpha$"); ax[2].set_ylabel("% vs. truthful PACMAB")
+    ax[2].set_title("(c) R-PACMAB: audit rate"); ax[2].legend(loc="lower right")
+    save(fig, "rpacmab")
 json.dump(NUM, open(os.path.join(HERE, "numbers.json"), "w"), indent=1, default=float)
 print(json.dumps(NUM, indent=1, default=float)[:6000])

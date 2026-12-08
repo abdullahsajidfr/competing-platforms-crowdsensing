@@ -17,17 +17,18 @@ We study four questions:
 ## Final-report additions (after D1)
 - **Faithful PACMAB** (Dongare et al., [arXiv:2605.03569](https://arxiv.org/abs/2605.03569)) on the real traces: personalised contracts, combinatorial UCB, perception-based pruning, effort-learning users (`crowdsim/pacmab.py`).
 - **Strategic feedback theory**: inflated reports break PACMAB's monotone perception convergence, and a large enough lie prices the liar out (Propositions 4 and 5).
+- **R-PACMAB: relaxing PACMAB's truthful-reporting assumption** (Assumption 2). Platforms verify 10% of reports and correct, rather than discard, the reports of users caught inflating (Proposition 6). With 50% inflating users, R-PACMAB earns 18-22% more profit than PACMAB, with 12-21% more welfare and 10-17% more coverage, in every seed for 2-4 platforms, and stays within 2.4% of truthful PACMAB (`defence="audit_correct"`, experiment E11).
 - **RQ1 for both learning rules**: lying pays under per-cell outbid learning (+13%) but backfires under PACMAB (liars -42 to -54%); platforms lose in both.
 - **Defences**: trimming / median aggregation, 10% spot-check audits (+ban), ignoring reports (CMAB).
 - **Adaptive reporting**: users learn how much to inflate with a bandit; lying after platforms have learned.
 - **Impulse-response test**: forward-looking Q-learners punish deviations by raising pay (RQ2).
 - **RQ4 benchmarks**: welfare planner (COPT), MSensing reverse auction, deferred acceptance with contracts (`crowdsim/contract_benchmarks.py`).
-- Run everything with `python -m experiments.run_final E7 E8 E9 E9w E9t E10` and `python -m experiments.impulse_response`; figures and numbers with `python report_final/make_figs.py`.
+- Run everything with `python -m experiments.run_final E7 E8 E9 E9w E9t E10 E11` and `python -m experiments.impulse_response`; figures and numbers with `python report_final/make_figs.py`.
 
 ## Open in Colab
 | Notebook | |
 |-|-|
-| **Final-report experiments** (PACMAB, defences, adaptive lying, punishment test, RQ4 benchmarks) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdullahsajidfr/competing-platforms-crowdsensing/blob/main/simulation_final.ipynb) |
+| **Final-report experiments** (PACMAB, R-PACMAB, defences, adaptive lying, punishment test, RQ4 benchmarks) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdullahsajidfr/competing-platforms-crowdsensing/blob/main/simulation_final.ipynb) |
 | **Full D1 simulation** (real traces, Mesa, 2–4 apps) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdullahsajidfr/competing-platforms-crowdsensing/blob/main/simulation_full.ipynb) |
 | Synthetic pilot (10×10 grid) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdullahsajidfr/competing-platforms-crowdsensing/blob/main/simulation.ipynb) |
 
@@ -36,10 +37,10 @@ In Colab, run the "Colab setup" cell first. It clones this repo and installs Mes
 ## What's here
 | Path | Contents |
 |-|-|
-| `simulation_final.ipynb` | Final-report experiments E7-E10 and the impulse-response test |
+| `simulation_final.ipynb` | Final-report experiments E7-E11 and the impulse-response test |
 | `presentation/` | Final presentation slides (7-9 Dec 2026) |
 | `report_final/` | Final report (LaTeX source, figures, `numbers.json` with every number quoted) |
-| `crowdsim/pacmab.py` | PACMAB on the real traces, with inflated reports, defences and adaptive reporting |
+| `crowdsim/pacmab.py` | PACMAB on the real traces, with inflated reports, defences (incl. R-PACMAB) and adaptive reporting |
 | `crowdsim/contract_benchmarks.py` | COPT, MSensing and deferred-acceptance (MGS) benchmarks |
 | `experiments/run_final.py`, `experiments/impulse_response.py` | Final-report experiment drivers (cached to `results/final/`) |
 | `simulation_full.ipynb` | Executed D1 notebook: data, equilibrium check, and Experiments 1–5 (baseline, Q-learning, lying users, coverage bonus, method comparison) |

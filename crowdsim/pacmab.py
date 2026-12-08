@@ -27,7 +27,9 @@ Adaptation to our city
 
 Defences (platform side): 'none', 'trim' (Tukey fence on reports per type), 'audit' (spot-check a share of
 reports; caught users' reports are discarded and ignored), 'audit_ban' (audit + no offers for a week),
-and 'ignore' (perceptions off = CMAB of the paper).
+'ignore' (perceptions off = CMAB of the paper), and 'audit_correct' (R-PACMAB, ours: a spot check reveals the
+true payment, the platform estimates the user's inflation factor rho_k = report / true payment and deflates that
+user's stored and future reports by it; the factor is re-estimated at every audit, so time-varying lies are tracked).
 
 Adaptive reporting: users pick delta in DELTAS once per day with an epsilon-greedy bandit on daily earnings.
 """
@@ -94,6 +96,7 @@ class PacmabSim:
         self.bpos = np.zeros((M, N, Z), int)
         self.theta = np.zeros((M, M, N))                                  # theta[j, i, k]: j's perception of i
         self.flag = np.zeros((M, N), bool); self.ban_until = np.zeros((M, N))
+        self.corr = np.ones((M, N)); self.caught = np.zeros((M, N), bool)   # R-PACMAB inflation estimates
         self.rep_log = [[[] for _ in range(Z)] for _ in range(M)]
         self.t = 0; self.rec = []; self.track_every = track_every; self.perc_trace = []
         self.earn = np.zeros(N); self.earn_window = np.zeros(N); self.measuring = True
@@ -257,6 +260,16 @@ class PacmabSim:
                 if self.defence == "audit_ban":
                     self.ban_until[j, k] = self.t + self.ban_hours
                 return
+        if self.defence == "audit_correct":
+            if self.rng.random() < self.audit_p:
+                ratio = max(rep / true_pay, 1.0) if true_pay > 0 else 1.0
+                if abs(ratio - self.corr[j, k]) > 1e-3:                   # new or changed inflation factor
+                    f = self.corr[j, k] / ratio
+                    self.buf[j, k] *= f; self.theta[j, :, k] *= f        # re-scale stored perceptions
+                    self.corr[j, k] = ratio
+                if ratio > 1.001:
+                    self.caught[j, k] = True
+            rep = rep / self.corr[j, k]
         if self.defence == "trim":
             log = self.rep_log[j][z]; log.append(rep)
             if len(log) >= 20:
@@ -324,7 +337,7 @@ def summarize(sim, burn):
              perc_over=df.perc_over.dropna().iloc[-5:].mean() if "perc_over" in df else np.nan,
              pmed_signed=df.pmed_signed.dropna().iloc[-5:].mean() if "pmed_signed" in df else np.nan,
              pmed_over=df.pmed_over.dropna().iloc[-5:].mean() if "pmed_over" in df else np.nan,
-             flagged=float(sim.flag.any(0)[sim.utype == "strategic"].mean()) if (sim.utype == "strategic").any() else 0.0,
+             flagged=float((sim.flag | sim.caught).any(0)[sim.utype == "strategic"].mean()) if (sim.utype == "strategic").any() else 0.0,
              final_strat_share=float(df.strat_share.iloc[-24:].mean()) if sim.adaptive else np.nan,
              final_mean_delta=float(df.mean_delta.iloc[-24:].mean()) if sim.adaptive else np.nan)
     for j in range(M):

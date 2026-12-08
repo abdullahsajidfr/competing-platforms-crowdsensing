@@ -13,7 +13,7 @@
 
 \begin{document}
 
-\title{Competing Platforms in Mobile Crowdsensing:\\ An Agent-Based Study of Learning Platforms and Strategic Users}
+\title{Competing Platforms in Mobile Crowdsensing:\\ PACMAB without Truthful Reporting on Real Mobility Traces}
 
 \author{Abdullah Sajid (27100144) and Mishal Sagar (27100166)\\
 EE567/CS6315 Multiagent Systems, Lahore University of Management Sciences\\
@@ -22,11 +22,11 @@ Final report. Code and data: \texttt{\url{https://github.com/abdullahsajidfr/com
 \maketitle
 
 \begin{abstract}
-Mobile crowdsensing apps pay smartphone users to collect data such as air quality or traffic, and several apps often compete for the same users. The state-of-the-art multi-platform learner, PACMAB, lets an app learn rivals' offers from the reports of users who reject it, and assumes these reports are truthful. We study what happens when that assumption fails, how learning apps set pay, and how well they cover a city.
+Mobile crowdsensing apps pay smartphone users to collect data such as air quality or traffic, and several apps often compete for the same users. PACMAB, the state-of-the-art learner for this multi-platform setting, lets an app learn its rivals' offers from the reports of users who reject it. Its analysis assumes that these reports are truthful (its Assumption~2). We run PACMAB on a city-scale setup, show what happens when this assumption fails, and relax it.
 
-We model each hour as a leader--follower game on 500\,m cells. A Mesa simulation replays one real week of Beijing T-Drive taxi and GeoLife pedestrian traces for 300 users. We prove that the users' game is an exact potential game and that truthful reporting is not incentive compatible. For PACMAB, we show that inflated feedback breaks the monotone perception convergence on which its analysis relies, and that a large enough lie prices the liar out of competition.
+Our setup models each hour as a leader--follower game on 500\,m cells. A Mesa simulation replays one real week of Beijing T-Drive taxi and GeoLife pedestrian traces for 300 users. On truthful data, PACMAB reproduces its main advantages over its perception-free benchmark CMAB: offer collisions fall from 40\% to 5\% and task completion rises from 60\% to 92\%. We prove that inflated reports break the monotone perception convergence behind PACMAB's Theorem~1, and that a large enough lie convinces a rival that the liar is unaffordable. In simulation, when half the users inflate their reports by 50\%, liars earn 42--50\% less and PACMAB loses 16--20\% of its profit and 10--17\% of its welfare.
 
-Simulations confirm both sides. Under a simple per-cell outbid rule, inflating users earn 13\% more and app profit falls 7--12\%; auditing 10\% of reports removes almost all of this damage. Under a faithful PACMAB implementation, liars earn 42--50\% less, honest users earn 16--32\% more, and app profit falls 16--20\%. On truthful data, PACMAB cuts offer collisions from 40\% to 5\% relative to its perception-free benchmark, but in our budget-limited city it shifts surplus from apps to users. Forward-looking Q-learning apps pay below the Nash level and punish deviations by raising pay, a signature of algorithmic collusion on the buyer side. A 50\% bonus for low-traffic cells raises their coverage 18-fold at equal budget.
+We replace truthful reporting with a weaker assumption: users may inflate reports by any private factor, and a platform can verify a random 10\% of reports. Our variant, R-PACMAB, estimates each caught user's inflation factor and corrects that user's past and future reports instead of discarding them. We prove that this restores truthful perceptions after the first check. With inflated reports, R-PACMAB earns 18--22\% more profit than PACMAB, produces 12--21\% more welfare and covers 10--17\% more cells, in every seed for 2--4 platforms. It stays within 2.4\% of truthful PACMAB, costs nothing when users are honest, and keeps PACMAB's low collision rate. With budgets in place of PACMAB's task quotas, the perception-free CMAB still earns platforms more profit than either. We also show that the users' game is an exact potential game, and that Q-learning apps hold pay below the Nash level and punish deviations.
 \end{abstract}
 
 % ======================================================================
@@ -45,20 +45,21 @@ Competition raises three questions that single-platform models cannot answer:
 
 Our research questions follow directly:
 \begin{itemize}
-\item \textbf{RQ1:} Do false rival offers raise users' net earnings or platform spending?
+\item \textbf{RQ1 (main):} Does PACMAB still work when users misreport rival offers, who gains or loses, and can the truthful-reporting assumption be relaxed?
 \item \textbf{RQ2:} Do learning platforms raise or lower payments over time?
 \item \textbf{RQ3:} Are low-traffic areas left uncovered, and can a bonus help?
 \item \textbf{RQ4:} Which pricing method gives the best coverage per unit budget?
 \end{itemize}
 
-\textbf{Contributions.} Our first deliverable (D1) built the model, proved that the users' game is a potential game and that truthful reporting is not incentive compatible, and answered RQ1--RQ4 with a simplified per-cell version of report-based learning. This final report completes the study as follows.
+\textbf{Contributions.} Our first deliverable (D1) built the model, proved that the users' game is a potential game and that truthful reporting is not incentive compatible, and answered RQ1--RQ4 with a simplified per-cell version of report-based learning. This final report centres on PACMAB~\cite{dongare2026pacmab} and its truthful-reporting assumption (Assumption~2).
 \begin{enumerate}
-\item \emph{Faithful PACMAB.} We implement PACMAB~\cite{dongare2026pacmab} itself (personalised contracts, combinatorial UCB, perception-based pruning, effort-learning users) on the same real traces, and reproduce its advantages over a perception-free learner on its own metrics.
-\item \emph{Theory of strategic feedback.} We show that inflated reports break the monotone perception convergence behind PACMAB's Theorem~1 (Proposition~\ref{prop:overshoot}), and that a large enough lie prices the liar out of competition (Proposition~\ref{prop:exit}).
-\item \emph{RQ1 answered for both rules.} Lying pays under per-cell outbid learning but backfires under PACMAB. Both hurt the apps. We test trimming, median aggregation and spot-check audits, and let users learn how much to lie.
-\item \emph{RQ2 closed.} An impulse-response test shows that forward-looking Q-learners punish deviations by raising pay.
-\item \emph{RQ4 extended} with the complete-information benchmarks used by PACMAB: a welfare planner, MSensing~\cite{yang2012crowdsourcing} and deferred acceptance with contracts~\cite{hatfield2005matching}.
+\item \emph{PACMAB on our setup.} We implement PACMAB itself (personalised contracts, combinatorial UCB, perception-based pruning, effort-learning users) on the real Beijing traces. On truthful data it reproduces the paper's advantages over CMAB on collisions, completion and user pay. It does not reproduce the platform-side gain, which we trace to budgets replacing task quotas (Section~\ref{sec:pacres}).
+\item \emph{What breaks without truthful reporting.} Inflated reports break the monotone perception convergence behind PACMAB's Theorem~1 (Proposition~\ref{prop:overshoot}), and a large enough lie prices the liar out of competition (Proposition~\ref{prop:exit}). In simulation, liars lose 42--50\% and PACMAB loses 16--20\% of its profit.
+\item \emph{Relaxing the assumption: R-PACMAB.} We replace Assumption~2 with verifiable multiplicative misreporting and add an audit-and-correct step to PACMAB's perception update. This provably restores truthful perceptions after the first check (Proposition~\ref{prop:rpac}). In simulation R-PACMAB beats PACMAB on profit (+18--22\%), welfare and coverage in every seed, and stays within 2.4\% of truthful PACMAB (Section~\ref{sec:rpacres}).
+\item \emph{Comparison with other responses.} Trimming fails, and discarding caught users' reports turns PACMAB into CMAB. Under the D1 per-cell rule, by contrast, lying pays, and a 10\% audit removes the damage.
+\item \emph{Remaining research questions.} An impulse-response test shows that forward-looking Q-learning platforms punish deviations (RQ2). Complete-information benchmarks from the PACMAB paper (a welfare planner, MSensing~\cite{yang2012crowdsourcing} and deferred acceptance with contracts~\cite{hatfield2005matching}) extend RQ4.
 \end{enumerate}
+Sections~\ref{sec:pacmab}--\ref{sec:rpacmab} (theory) and~\ref{sec:pacres}--\ref{sec:rpacres} (results) contain the PACMAB study. The remaining sections keep the D1 model and results that it builds on.
 
 The papers below are the ones the model is built on. For each we give the problem it addresses, its relevance to our setup, what we took from it, and its key findings.
 
@@ -80,7 +81,7 @@ The papers below are the ones the model is built on. For each we give the proble
 \emph{Problem:} task assignment when several platforms send personalised task offers to the same users. Platforms do not know rivals' preferences or users' qualities, and users do not know task efforts. The interaction is a matching game with contracts, posed as a dynamic hypergame in which each platform holds perceptions of its rivals and refines them over time.
 \emph{Relevance:} PACMAB is the mechanism our RQ1 examines, and the source of two modelling choices. Each user performs at most one task per time step, and a user who rejects a platform tells it which rival task was accepted and at what payment. PACMAB assumes this feedback is truthful, and its perception update keeps the maximum reported rival payment.
 \emph{Method:} each platform runs a combinatorial UCB bandit over contracts $\langle$user, task type, payment level$\rangle$ (20 levels), sends at most one offer per user, and prunes contracts whose estimated win probability is low. The win probability comes from the empirical distribution of rival payments reported by that user. A perception-aware matching algorithm with known preferences (PRISM) provides the upper benchmark. Users learn task efforts with an $\varepsilon$-greedy bandit.
-\emph{Insight:} rival prices are learned from users' reports, which cost nothing to falsify. The paper's convergence result (Theorem~1) assumes truthful feedback (Assumption~2), and its proof needs the perceived rival payment never to exceed the rival's true value. Under a max-based update, a single inflated report raises the estimate permanently. Our D1 rival-offer learning is a simplified per-cell version of this rule. Section~\ref{sec:pacmab} implements the full mechanism.
+\emph{Insight:} rival prices are learned from users' reports, which cost nothing to falsify. The paper's convergence result (Theorem~1) assumes truthful feedback (Assumption~2), and its proof needs the perceived rival payment never to exceed the rival's true value. Under a max-based update, a single inflated report raises the estimate permanently. Our D1 rival-offer learning is a simplified per-cell version of this rule. Section~\ref{sec:pacmab} implements the full mechanism, and Section~\ref{sec:rpacmab} relaxes Assumption~2.
 \emph{Key findings:} the scheme is fully decentralised, and its perception-aware matching converges to a stable hyper Nash equilibrium given the perceptions. PACMAB reaches 99.1\% of the optimal welfare and 99.8\% task completion, with sublinear cumulative collisions. It completes at least 41\% more tasks than the benchmarks, whereas the perception-free CMAB reaches 52.9\% of the optimal welfare.
 
 \textbf{Matching with contracts and hypergames.} Gale and Shapley's deferred acceptance~\cite{gale1962college} finds stable matchings, and Hatfield and Milgrom~\cite{hatfield2005matching} extend it to contracts that specify terms such as a payment. PACMAB's MGS benchmark is a platform-proposing version of this algorithm, which we implement in Section~\ref{sec:rq4x}. In a hypergame~\cite{bennett1977hypergames}, each player may perceive a different game; a dynamic hypergame lets these perceptions change with experience. This is how PACMAB models platforms that do not know their rivals' preferences.
@@ -272,8 +273,8 @@ In the one-shot reporting stage, all reports are payoff-equivalent and every rep
 \end{IEEEproof}
 A higher candidate bounty does not guarantee a higher payoff: with a binding budget it can crowd other tasks out of $S_j$, including a task the reporting user would have taken. Conversely, when a higher bounty is posted, honest users can also benefit from it. Whether spending rises and how the gains are shared are empirical questions (RQ1).
 
-\subsection{PACMAB with strategic feedback}\label{sec:pacmab}
-Our rival-offer rule (Section~\ref{sec:rules}) is a per-cell simplification. To test PACMAB itself~\cite{dongare2026pacmab}, we also implement its contract model and learning rules on the same city and users.
+\subsection{PACMAB on our setup}\label{sec:pacmab}
+This subsection and the next are the core of the final report. Our D1 rival-offer rule (Section~\ref{sec:rules}) is a per-cell simplification of PACMAB~\cite{dongare2026pacmab}. Here we implement PACMAB's own contract model and learning rules on the same city and users, show why its truthful-reporting assumption matters, and relax it.
 \begin{itemize}
 \item \emph{Contracts.} Platform $j$ offers user $k$ at most one task per hour, a contract $\langle k,z,p\rangle$. Here $z\in\{0,1,2\}$ is the platform's weight tier of the offered cell (tertiles of $w_{jg}$), and $p$ indexes the common payment grid $P_p=0.5(p+1)$, $p=0,\dots,19$ (20 levels, as in~\cite{dongare2026pacmab}). A task needs one reading. The sum of a platform's offered payments stays within $B_j$, since an accepted offer is binding.
 \item \emph{Values.} A reading by user $k$ in cell $g$ is worth $(1+q)\,w_{jg}V\rho/1.5$ to platform $j$, where the quality $q\sim\mu_{jk}+\mathcal N(0,0.1^2)$ is clipped to $[0,1]$ and $\mu_{jk}\sim U[0,1]$ is unknown to the platform. The expected value of a reading therefore matches the baseline model on average. The platform's true expected revenue from $k$ is $\theta^j_{j,k,z}$.
@@ -311,6 +312,34 @@ Two platforms compete for one user with effort $e$. Their values satisfy $v_i\ge
 \end{IEEEproof}
 Proposition~\ref{prop:exit} is the opposite of Proposition~\ref{prop:ic}. Under per-cell outbid learning, an inflated report raises a bounty that the liar (and its neighbours) can still collect. Under perception-pruned learning, a large enough lie convinces a competitor that the user is unaffordable. The lie turns an ascending auction into a monopsony. Also, PACMAB's perceptions are per user, so a lie mainly affects offers to the liar; other users are affected only through the budget. Whether lying pays is therefore a property of how platforms \emph{use} reports, not of the reporting stage alone. We test this in Section~\ref{sec:pacres}.
 
+\subsection{Relaxing truthful reporting: R-PACMAB}\label{sec:rpacmab}
+Propositions~\ref{prop:overshoot} and~\ref{prop:exit} show what goes wrong when Assumption~2 fails. Discarding reports is not a fix: it turns PACMAB into CMAB and gives up the perceptions that make PACMAB work. We replace Assumption~2 by a weaker one and add one step to PACMAB's perception update.
+
+\begin{definition}[Assumption~2$'$: verifiable multiplicative misreporting]
+When user $k$ rejects platform $j$ for rival $i$, whose payment is $P$, it reports $r=\rho_kP$. The factor $\rho_k=1+\delta_k\ge1$ is private to the user and unknown to the platforms. Independently of everything else, platform $j$ can verify the true payment of a report with probability $\alpha\in(0,1]$, for example against a payment receipt.
+\end{definition}
+Assumption~2 is the special case $\rho_k=1$ for all users, which needs no verification ($\alpha=0$).
+
+\textbf{R-PACMAB.} Platform $j$ keeps an inflation estimate $\hat\rho_{jk}$ for each user, starting at $1$. When a report $r$ of true payment $P$ is verified, $j$ sets $\hat\rho^{\mathrm{new}}_{jk}=\max(r/P,1)$ and multiplies every stored report from $k$ (the report window and the max-perception) by $\hat\rho^{\mathrm{old}}_{jk}/\hat\rho^{\mathrm{new}}_{jk}$. Every report from $k$, verified or not, enters the perceptions as $r/\hat\rho_{jk}$. Everything else is PACMAB unchanged. Unlike the audit defence of Section~\ref{sec:def}, a caught user is not ignored; its reports are corrected and used.
+
+\begin{proposition}[R-PACMAB restores truthful perceptions]\label{prop:rpac}
+Assume Assumption~2$'$ and that rivals never pay more than their value (Assumption~1). For platform $j$ and user $k$, let $\tau$ be the index of the first verified report that $j$ receives from $k$.
+\begin{enumerate}
+\item[(i)] $\tau$ is geometric with mean $1/\alpha$, whatever $\rho_k$ is. After $n$ reports, $j$ still uses uncorrected reports from $k$ with probability $(1-\alpha)^n$.
+\item[(ii)] From report $\tau$ on, every stored and every new corrected report equals the true payment. $j$'s perceptions about $k$, both the report window and the max-perception, coincide with those that truthful reports of the same payments would give. In particular, the monotone gap of Proposition~\ref{prop:overshoot}(i), which is the premise of PACMAB's Theorem~1, holds again from $\tau$ on.
+\item[(iii)] If $\rho_k=1$, R-PACMAB never changes a report from $k$. With truthful users it therefore coincides with PACMAB, apart from the cost of the checks.
+\end{enumerate}
+\end{proposition}
+\begin{IEEEproof}
+(i) Each report is verified independently with probability $\alpha$. (ii) At $\tau$, $\hat\rho_{jk}=\rho_kP/P=\rho_k$, because $\rho_k\ge1$. Every report stored so far equals $\rho_k$ times a true payment, so rescaling by $1/\rho_k$ recovers the true payments. The maximum of rescaled reports is the rescaled maximum. Later reports are divided by the same $\rho_k$, and later verifications return the same estimate. Hence the corrected reports are exactly the true payments, and the argument of Proposition~\ref{prop:overshoot}(i) applies. (iii) Every verification returns $\hat\rho_{jk}=1$.
+\end{IEEEproof}
+Two remarks qualify the result.
+\begin{itemize}
+\item Correction needs reports. A platform that has already priced a liar out (Proposition~\ref{prop:exit}) makes no offers to it and receives no reports. PACMAB's own exploration (Assumption~4, and our 5\% skip of perception pruning) keeps sending occasional offers, so $\tau$ is reached in finite time almost surely. Until then the liar bears the cost of Proposition~\ref{prop:exit}.
+\item Correcting perceptions does not erase what the bandit learned before $\tau$. The UCB statistics are re-estimated by exploration, so outcomes return towards the truthful ones gradually, not at once.
+\end{itemize}
+Proposition~\ref{prop:rpac} also changes the user's incentives. A user whose inflation factor is fixed can affect a platform only through reports sent before that platform first checks it. After that, the lie has no effect. Time-varying lies are tracked at the rate of verifications. Section~\ref{sec:rpacres} measures how close this brings PACMAB to its truthful benchmark.
+
 % ======================================================================
 \section{Simulation Setup and Results}\label{sec:setup}
 \subsection{Setup}
@@ -335,6 +364,7 @@ Rival-offer & $\eta=0.2$, $\lambda=0.25$, $\zeta=0.02$\\
 Fixed-price runs & 10 seeds; 2 replay weeks \\
 Rival-offer runs & 10 seeds; 5 replay weeks, first 2 discarded as burn-in \\
 PACMAB & 20 pay levels $0.5,\dots,10$; 3 task tiers; UCB constant 2; win threshold 0.5; window 10\\
+R-PACMAB & PACMAB plus audit-and-correct; verification probability $\alpha=0.1$ (also 0.02, 0.05)\\
 PACMAB runs & 10 seeds; 10 replay weeks, first 7 discarded \\
 \bottomrule\end{tabular}
 \end{table}
@@ -487,7 +517,7 @@ Static Nash / joint-profit & 0.82 / 0.70 & 451.5 / 491.5 & -- / 0.67 & -- / 505.
 \label{fig:bonus}
 \end{figure}
 
-\subsection{Faithful PACMAB on real traces}\label{sec:pacres}
+\subsection{PACMAB on our setup: truthful and inflated reports}\label{sec:pacres}
 \textbf{Setup.} Each run replays the trace week ten times (1680 hours) and measures the last three weeks, after learning has settled (Fig.~\ref{fig:pac}a). We use 10 seeds per setting. Users, costs, loyalty and the nested liar cohorts are the same as in the baseline runs with the same seed.
 
 \textbf{Truthful users: PACMAB against CMAB} (Table~\ref{tab:pac}). On the paper's own metrics, our implementation reproduces its qualitative claims.
@@ -497,7 +527,7 @@ Static Nash / joint-profit & 0.82 / 0.70 & 451.5 / 491.5 & -- / 0.67 & -- / 505.
 \item The mechanism is visible in the logs. Pruning discards every payment that is not expected to beat a rival. A platform therefore either outbids the rival for a contested user, at a price near the rival's value, or stops offering to that user. CMAB keeps making cheap offers to everyone and loses some, but a rejected offer only ties up budget for one hour.
 \item In the paper, each platform must fill a fixed task quota and an unfilled task is lost revenue, which favours avoiding collisions. In a budget-limited city with platforms that value users differently, the same pruning moves surplus from platforms to users.
 \item The ranking survives a win-probability threshold of 0.25 or 0.75, more perception exploration (0.2), and a smaller UCB constant (1.0). PACMAB's profit stays between 74 and 325, below CMAB's 517.
-\item Pruning on the paper's max-perception does worst (17 cells and a profit of 34 per hour). This is Proposition~\ref{prop:overshoot}(ii) without any lying: overpayments during UCB exploration are remembered for ever.
+\item Pruning on the paper's max-perception does worst (17 cells and a profit of 34 per hour). This is Proposition~\ref{prop:overshoot}(ii) without any lying: overpayments during UCB exploration are remembered for ever. Our windowed perception (the last 10 reports) avoids this. It is the first of two changes that make PACMAB usable on our setup; R-PACMAB (Section~\ref{sec:rpacres}) is the second.
 \end{itemize}
 
 \begin{table}[!htbp]\centering
@@ -520,7 +550,7 @@ CMAB (no perceptions), $M=2$ & 95.2 & 517.0 & 336.5 & 0.78 & 0.60 & 0.40 & 611.5
 \item \emph{Perceptions overshoot.} The median of the report window sits close to the rival's true value with truthful users (+0.13 on average) and 1.56 above it with liars (Fig.~\ref{fig:pac}b). This is the overshoot of Proposition~\ref{prop:overshoot}.
 \item \emph{Robustness.} Across the four sensitivity settings, lying lowers liars' earnings by 13--60\% and platform profit by 4.5--18\%.
 \end{itemize}
-This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-cell rule in Fig.~\ref{fig:lie}, where liars gained 12.8\%. Whether lying pays depends on how platforms use reports, as Section~\ref{sec:pacmab} argued.
+This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-cell rule in Fig.~\ref{fig:lie}, where liars gained 12.8\%. Whether lying pays depends on how platforms use reports, as Section~\ref{sec:pacmab} argued. In short, once Assumption~2 fails, PACMAB loses 16--20\% of its profit and 10--17\% of its welfare.
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{figs/pacmab.pdf}
@@ -528,7 +558,38 @@ This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-
 \label{fig:pac}
 \end{figure}
 
-\subsection{Defences against false reports}\label{sec:def}
+\subsection{R-PACMAB: PACMAB without truthful reporting}\label{sec:rpacres}
+We run R-PACMAB (Section~\ref{sec:rpacmab}) with a verification probability of $\alpha=0.1$ on the same seeds, users and liar cohorts as above. Every comparison is against truthful PACMAB, the outcome the paper's analysis assumes. Results are in Table~\ref{tab:rpac} and Fig.~\ref{fig:rpac}.
+\begin{itemize}
+\item \emph{R-PACMAB does better than PACMAB when reports are inflated.} With 50\% of users inflating by 50\%, it earns 19.0\%, 21.6\% and 18.1\% more profit than PACMAB for $M=2,3,4$. Welfare is 11.9\%, 21.1\% and 19.0\% higher, and coverage 10.4\%, 16.9\% and 13.9\% higher. R-PACMAB is ahead on all three measures in each of the 10 seeds, for every $M$.
+\item \emph{It recovers the truthful benchmark.} Relative to truthful PACMAB, profit changes by $-0.7\%$, $-2.4\%$ and $-1.3\%$, welfare by $+0.5\%$, $+0.9\%$ and $-0.4\%$, and coverage by at most 1\%. Platforms catch 97--100\% of liars, and the perception overshoot falls from 1.57 to 0.32 for $M=2$, and to about zero for $M=3,4$.
+\item \emph{Lying no longer matters to users.} Liars' earnings change by $-5.1\%$, $+3.8\%$ and $+3.8\%$ instead of $-42$ to $-50\%$. Honest users' change by $+9.1\%$, $+0.6\%$ and $-1.7\%$ instead of $+16$ to $+32\%$. For comparison, two truthful runs that differ only in their random-number streams differ by up to 3\%. The remaining loss for liars at $M=2$ comes from reports sent before their first check (Proposition~\ref{prop:rpac}(i)).
+\item \emph{It costs nothing when users are truthful.} R-PACMAB with truthful users stays within 2\% of PACMAB on profit, welfare and coverage, as Proposition~\ref{prop:rpac}(iii) predicts.
+\item \emph{It keeps what PACMAB is for.} Correcting reports keeps the collision ratio at 5\% and task completion at 92\%. Discarding the reports of caught users raises collisions to 40\% and lowers completion to 60\%, the CMAB levels (Table~\ref{tab:rpac}).
+\item \emph{Robustness.} With 25\% strategic users, R-PACMAB loses 0.6\% of profit, against 6.6\% for PACMAB. With $\delta=1$ it loses 4.5\%, against 22.7\%, and the strategic users lose 8.0\% instead of 57\%. Fewer checks give partial protection: with $\alpha=0.05$ and $0.02$, profit falls 4.6\% and 8.8\% and liars lose 13\% and 22\%, between PACMAB and R-PACMAB with $\alpha=0.1$ (Fig.~\ref{fig:rpac}c).
+\end{itemize}
+What R-PACMAB does \emph{not} change is the comparison with CMAB. With budgets instead of quotas, ignoring reports still gives platforms the most profit (517 per hour). It does so at the cost of user pay, completion and collisions. R-PACMAB makes PACMAB robust to false reports. It does not make perception pruning profitable for platforms in our setting.
+
+\begin{table}[!htbp]\centering
+\caption{Relaxing truthful reporting ($M=2$, $B=300$; mean of 10 seeds). ``Liars'' means 50\% strategic users with $\delta=0.5$. Overshoot is the median of the report window minus the rival's true value.}\label{tab:rpac}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+ & profit & welfare & cells & user net/h & completion & collisions & overshoot & caught\\\midrule
+PACMAB, truthful & 136.4 & 356.1 & 48.2 & 1.81 & 0.92 & 0.05 & 0.13 & --\\
+PACMAB, liars & 113.7 & 320.0 & 44.1 & 1.70 & 0.92 & 0.05 & 1.57 & --\\
+PACMAB + audit, discard, liars & 315.0 & 456.6 & 73.3 & 1.17 & 0.60 & 0.40 & 0.21 & 0.96\\
+CMAB (ignore reports), liars & 517.0 & 611.5 & 95.2 & 0.78 & 0.60 & 0.40 & -- & --\\\midrule
+R-PACMAB (ours), truthful & 139.0 & 360.8 & 48.7 & 1.83 & 0.92 & 0.05 & 0.13 & --\\
+R-PACMAB (ours), liars & 135.3 & 357.9 & 48.6 & 1.83 & 0.92 & 0.05 & 0.32 & 0.97\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/rpacmab.pdf}
+\caption{R-PACMAB against PACMAB on real traces (10 seeds). (a) Welfare with 50\% inflating users ($\delta=0.5$), relative to truthful PACMAB (mean $\pm$ s.d.). (b) Cohort earnings and platform profit under each response to inflated reports, $M=2$. (c) R-PACMAB with fewer checks; $\alpha=0$ is PACMAB.}
+\label{fig:rpac}
+\end{figure}
+
+\subsection{Other defences against false reports}\label{sec:def}
 All defences are platform-side and use only information a platform could plausibly have.
 \begin{itemize}
 \item \emph{Trimming} drops reports above a Tukey fence ($Q_3+1.5\,\mathrm{IQR}$) of the reports received for the same task type. In the per-cell rule, \emph{median} aggregation replaces the maximum report in a cell.
@@ -550,7 +611,7 @@ Results are in Fig.~\ref{fig:def}, with 50\% strategic users ($\delta=0.5$) agai
   \item Audits catch 96--97\% of liars and bring the perception overshoot back to its truthful level.
   \item But audited platforms then ignore half the users' reports, and that half of the market behaves like CMAB. Profit more than doubles (315 against 139 truthful), and honest users lose 25--27\%.
   \end{itemize}
-  The defence that maximises platform profit is to ignore reports altogether, which is the reverse of PACMAB's premise in our setting.
+  The audit is not the problem; discarding the reports is. R-PACMAB uses the same checks but corrects the reports instead (Section~\ref{sec:rpacres}). If platforms cared only about profit, ignoring reports altogether would maximise it in our setting, which is the reverse of PACMAB's premise.
 \end{itemize}
 
 \begin{figure}[!htbp]\centering
@@ -646,11 +707,12 @@ Table~\ref{tab:rq4} and Fig.~\ref{fig:rq4} compare them with the learning rules.
 \section{Discussion}\label{sec:disc}
 \subsection{Answers to the research questions}
 \begin{itemize}
-\item \textbf{RQ1 (false reports).} It depends on how platforms use reports.
+\item \textbf{RQ1 (PACMAB without truthful reporting).} PACMAB depends on Assumption~2, and the assumption can be relaxed at low cost.
   \begin{itemize}
-  \item Under per-cell outbid learning, inflation raises bounties that everyone in the cell can collect. Liars and honest users both gain about 11--13\% ($M=2$), and platforms lose 7--12\% of profit.
-  \item Under PACMAB's perception pruning, inflation convinces rivals that the liar is unaffordable. Liars lose 42--50\%, honest users gain 16--32\%, and platforms still lose 16--20\%.
-  \item In both cases the platforms pay for the lie, and so does the city through lower coverage. Truthful feedback is therefore a public good that neither mechanism protects on its own.
+  \item Under PACMAB's perception pruning, inflation convinces rivals that the liar is unaffordable. Liars lose 42--50\%, honest users gain 16--32\%, and PACMAB loses 16--20\% of its profit and 10--17\% of its welfare.
+  \item R-PACMAB, which verifies 10\% of reports and corrects the reports of caught users, recovers truthful PACMAB to within 2.4\% on profit and 1\% on welfare and coverage. It beats PACMAB by 18--22\% on profit in every seed for $M=2,3,4$, and makes lying nearly irrelevant to users' earnings.
+  \item Under the D1 per-cell outbid rule, by contrast, inflation raises bounties that everyone in the cell can collect. Liars and honest users both gain about 11--13\% ($M=2$), and platforms lose 7--12\% of profit; a 10\% audit removes this.
+  \item Without verification, platforms pay for the lie under both rules, and so does the city through lower coverage. Truthful feedback is a public good that report-based learning does not protect on its own, but a small share of verified reports is enough to protect it.
   \end{itemize}
 \item \textbf{RQ2 (learned pay).} Q-learning platforms pay below the mixed-Nash level ($\Delta=0.58$ for $M=2$). Users earn 21\% less. The low pay is sustained partly by punishment: rivals raise pay after a profitable deviation and make it unprofitable over time. This is algorithmic collusion on the buyer side, weaker than Calvano et al.'s seller result but with the same signature.
 \item \textbf{RQ3 (coverage).} Low-traffic cells stay almost empty under every pricing rule, as Proposition~\ref{prop:cov} predicts. This includes PACMAB and the complete-information benchmarks. A reserved bonus of $+50\%$ is the only lever that works (18-fold).
@@ -662,7 +724,8 @@ Table~\ref{tab:rq4} and Fig.~\ref{fig:rq4} compare them with the learning rules.
 \item The users' side is a well-behaved potential game. Equilibria are reached in a few sweeps and are near-efficient on real data. The interesting strategic behaviour is on the platforms' side and in the reports.
 \item Feedback-based learning makes the feedback channel part of the game. The same lie helps the liar under one learning rule and hurts it under another. A designer cannot assess a learning rule's robustness to misreporting without simulating how the rule uses reports.
 \item Cheap verification beats robust statistics. Trimming and median aggregation fail exactly when lies are common, because liars set the reference distribution. A 10\% spot check removes almost all of the damage under outbid learning, at no cost when users are truthful.
-\item Under PACMAB, discarding reports helps platforms. In a budget-limited city, perception pruning is a pro-user mechanism: it forces platforms to compete for contested users. This explains why audits that flag many users, or ignoring reports altogether, raise platform profit and lower users' pay.
+\item What a platform does with a caught report matters as much as catching it. Discarding the reports of caught users turns PACMAB into CMAB; correcting them keeps PACMAB intact. A multiplicative lie is identified exactly by one verified report, so a few checks suffice to restore Assumption~2's consequences.
+\item In a budget-limited city, perception pruning is a pro-user mechanism: it forces platforms to compete for contested users. This is why ignoring reports altogether raises platform profit and lowers users' pay, and why R-PACMAB, like PACMAB, earns platforms less than CMAB in our setting.
 \item With binding budgets, the price level trades participation against the number of posted tasks. Raising pay or budget barely changes low-traffic coverage, while a targeted bonus raises it substantially.
 \end{enumerate}
 
@@ -672,15 +735,15 @@ Table~\ref{tab:rq4} and Fig.~\ref{fig:rq4} compare them with the learning rules.
 \item \emph{PACMAB adaptation.} Tasks are cells, task types are weight tiers, the payment grid is shared, and a 5\% perception-exploration step prevents permanent lock-out. The paper does not specify a win-probability threshold or a perception window, so we chose 0.5 and 10 and report sensitivity. Our budget constraint replaces the paper's task quotas. This is the main reason the platform-side ranking differs from the paper's.
 \item \emph{Learning users.} Our adaptive liars use simple $\varepsilon$-greedy bandits with fixed review periods. Smarter users, for example ones that model the platform, may learn to lie only when it pays.
 \item \emph{Price game.} The Nash and joint-profit benchmarks use seed 0's 168-hour bank. For $M=3,4$ we have no mixed Nash equilibrium and use myopic learners as the competitive reference.
-\item \emph{Audits.} We assume a spot check reveals the true payment at no cost. In practice it needs a receipt or a cross-platform protocol.
+\item \emph{Audits and R-PACMAB.} We assume a spot check reveals the true payment at no cost. In practice it needs a receipt or a cross-platform protocol. Proposition~\ref{prop:rpac} assumes a fixed multiplicative lie. R-PACMAB re-estimates the factor at every check, so lies that change slowly are tracked, but we did not test adaptive liars against it, nor lies about the winning platform or task type.
 \end{itemize}
 
 \section{Conclusion}
-We built an agent-based model of competing crowdsensing platforms on real Beijing mobility, proved that users' task choice is a potential game, and showed that report-based learning creates incentives to misreport. Testing both a simple outbid rule and a faithful implementation of PACMAB shows that the consequences of misreporting depend on how platforms use the reports. Lying helps liars under the first rule and backfires under the second, while platforms and coverage lose in both. A cheap audit restores truthful outcomes under outbid learning. Under PACMAB, the more important lever in a budget-limited market is whether perception pruning is used at all.
+We ran PACMAB, the state-of-the-art multi-platform crowdsensing learner, on an agent-based model of real Beijing mobility, and studied its assumption that users report rival offers truthfully. Without that assumption, PACMAB's perception convergence fails, liars price themselves out, and platforms lose 16--20\% of their profit. We relaxed the assumption to reports that may be inflated by any private factor, of which a platform can verify a small random share. Our R-PACMAB corrects the reports of users it catches instead of discarding them. It provably restores truthful perceptions after the first check, and in simulation it beats PACMAB under inflated reports in every seed while costing nothing when users are truthful. The comparison with a simpler outbid rule shows why this matters: the consequences of misreporting depend on how platforms use the reports. One limit remains. With budgets instead of task quotas, platforms earn more by ignoring reports, so the case for PACMAB in such markets rests on its benefits to users and to task completion.
 
 On the pricing side, independent Q-learners hold pay below the competitive level and punish deviations, so algorithmic collusion is a concern for markets that buy data as well as for markets that sell goods. Low-traffic areas stay uncovered unless budget is earmarked for them. For mechanism designers, our results suggest three rules:
 \begin{itemize}
-\item verify a small random share of the feedback the mechanism learns from;
+\item verify a small random share of the feedback the mechanism learns from, and correct, rather than discard, the reports of users who are caught;
 \item earmark budget for coverage goals rather than raising pay across the board;
 \item monitor learned prices with impulse-response tests, not price levels alone.
 \end{itemize}

@@ -1,4 +1,4 @@
-\subsection{Faithful PACMAB on real traces}\label{sec:pacres}
+\subsection{PACMAB on our setup: truthful and inflated reports}\label{sec:pacres}
 \textbf{Setup.} Each run replays the trace week ten times (1680 hours) and measures the last three weeks, after learning has settled (Fig.~\ref{fig:pac}a). We use 10 seeds per setting. Users, costs, loyalty and the nested liar cohorts are the same as in the baseline runs with the same seed.
 
 \textbf{Truthful users: PACMAB against CMAB} (Table~\ref{tab:pac}). On the paper's own metrics, our implementation reproduces its qualitative claims.
@@ -8,7 +8,7 @@
 \item The mechanism is visible in the logs. Pruning discards every payment that is not expected to beat a rival. A platform therefore either outbids the rival for a contested user, at a price near the rival's value, or stops offering to that user. CMAB keeps making cheap offers to everyone and loses some, but a rejected offer only ties up budget for one hour.
 \item In the paper, each platform must fill a fixed task quota and an unfilled task is lost revenue, which favours avoiding collisions. In a budget-limited city with platforms that value users differently, the same pruning moves surplus from platforms to users.
 \item The ranking survives a win-probability threshold of 0.25 or 0.75, more perception exploration (0.2), and a smaller UCB constant (1.0). PACMAB's profit stays between 74 and 325, below CMAB's 517.
-\item Pruning on the paper's max-perception does worst (17 cells and a profit of 34 per hour). This is Proposition~\ref{prop:overshoot}(ii) without any lying: overpayments during UCB exploration are remembered for ever.
+\item Pruning on the paper's max-perception does worst (17 cells and a profit of 34 per hour). This is Proposition~\ref{prop:overshoot}(ii) without any lying: overpayments during UCB exploration are remembered for ever. Our windowed perception (the last 10 reports) avoids this. It is the first of two changes that make PACMAB usable on our setup; R-PACMAB (Section~\ref{sec:rpacres}) is the second.
 \end{itemize}
 
 \begin{table}[!htbp]\centering
@@ -31,7 +31,7 @@ CMAB (no perceptions), $M=2$ & 95.2 & 517.0 & 336.5 & 0.78 & 0.60 & 0.40 & 611.5
 \item \emph{Perceptions overshoot.} The median of the report window sits close to the rival's true value with truthful users (+0.13 on average) and 1.56 above it with liars (Fig.~\ref{fig:pac}b). This is the overshoot of Proposition~\ref{prop:overshoot}.
 \item \emph{Robustness.} Across the four sensitivity settings, lying lowers liars' earnings by 13--60\% and platform profit by 4.5--18\%.
 \end{itemize}
-This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-cell rule in Fig.~\ref{fig:lie}, where liars gained 12.8\%. Whether lying pays depends on how platforms use reports, as Section~\ref{sec:pacmab} argued.
+This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-cell rule in Fig.~\ref{fig:lie}, where liars gained 12.8\%. Whether lying pays depends on how platforms use reports, as Section~\ref{sec:pacmab} argued. In short, once Assumption~2 fails, PACMAB loses 16--20\% of its profit and 10--17\% of its welfare.
 
 \begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{figs/pacmab.pdf}
@@ -39,7 +39,38 @@ This is the pattern of Proposition~\ref{prop:exit}, and the opposite of the per-
 \label{fig:pac}
 \end{figure}
 
-\subsection{Defences against false reports}\label{sec:def}
+\subsection{R-PACMAB: PACMAB without truthful reporting}\label{sec:rpacres}
+We run R-PACMAB (Section~\ref{sec:rpacmab}) with a verification probability of $\alpha=0.1$ on the same seeds, users and liar cohorts as above. Every comparison is against truthful PACMAB, the outcome the paper's analysis assumes. Results are in Table~\ref{tab:rpac} and Fig.~\ref{fig:rpac}.
+\begin{itemize}
+\item \emph{R-PACMAB does better than PACMAB when reports are inflated.} With 50\% of users inflating by 50\%, it earns 19.0\%, 21.6\% and 18.1\% more profit than PACMAB for $M=2,3,4$. Welfare is 11.9\%, 21.1\% and 19.0\% higher, and coverage 10.4\%, 16.9\% and 13.9\% higher. R-PACMAB is ahead on all three measures in each of the 10 seeds, for every $M$.
+\item \emph{It recovers the truthful benchmark.} Relative to truthful PACMAB, profit changes by $-0.7\%$, $-2.4\%$ and $-1.3\%$, welfare by $+0.5\%$, $+0.9\%$ and $-0.4\%$, and coverage by at most 1\%. Platforms catch 97--100\% of liars, and the perception overshoot falls from 1.57 to 0.32 for $M=2$, and to about zero for $M=3,4$.
+\item \emph{Lying no longer matters to users.} Liars' earnings change by $-5.1\%$, $+3.8\%$ and $+3.8\%$ instead of $-42$ to $-50\%$. Honest users' change by $+9.1\%$, $+0.6\%$ and $-1.7\%$ instead of $+16$ to $+32\%$. For comparison, two truthful runs that differ only in their random-number streams differ by up to 3\%. The remaining loss for liars at $M=2$ comes from reports sent before their first check (Proposition~\ref{prop:rpac}(i)).
+\item \emph{It costs nothing when users are truthful.} R-PACMAB with truthful users stays within 2\% of PACMAB on profit, welfare and coverage, as Proposition~\ref{prop:rpac}(iii) predicts.
+\item \emph{It keeps what PACMAB is for.} Correcting reports keeps the collision ratio at 5\% and task completion at 92\%. Discarding the reports of caught users raises collisions to 40\% and lowers completion to 60\%, the CMAB levels (Table~\ref{tab:rpac}).
+\item \emph{Robustness.} With 25\% strategic users, R-PACMAB loses 0.6\% of profit, against 6.6\% for PACMAB. With $\delta=1$ it loses 4.5\%, against 22.7\%, and the strategic users lose 8.0\% instead of 57\%. Fewer checks give partial protection: with $\alpha=0.05$ and $0.02$, profit falls 4.6\% and 8.8\% and liars lose 13\% and 22\%, between PACMAB and R-PACMAB with $\alpha=0.1$ (Fig.~\ref{fig:rpac}c).
+\end{itemize}
+What R-PACMAB does \emph{not} change is the comparison with CMAB. With budgets instead of quotas, ignoring reports still gives platforms the most profit (517 per hour). It does so at the cost of user pay, completion and collisions. R-PACMAB makes PACMAB robust to false reports. It does not make perception pruning profitable for platforms in our setting.
+
+\begin{table}[!htbp]\centering
+\caption{Relaxing truthful reporting ($M=2$, $B=300$; mean of 10 seeds). ``Liars'' means 50\% strategic users with $\delta=0.5$. Overshoot is the median of the report window minus the rival's true value.}\label{tab:rpac}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+ & profit & welfare & cells & user net/h & completion & collisions & overshoot & caught\\\midrule
+PACMAB, truthful & 136.4 & 356.1 & 48.2 & 1.81 & 0.92 & 0.05 & 0.13 & --\\
+PACMAB, liars & 113.7 & 320.0 & 44.1 & 1.70 & 0.92 & 0.05 & 1.57 & --\\
+PACMAB + audit, discard, liars & 315.0 & 456.6 & 73.3 & 1.17 & 0.60 & 0.40 & 0.21 & 0.96\\
+CMAB (ignore reports), liars & 517.0 & 611.5 & 95.2 & 0.78 & 0.60 & 0.40 & -- & --\\\midrule
+R-PACMAB (ours), truthful & 139.0 & 360.8 & 48.7 & 1.83 & 0.92 & 0.05 & 0.13 & --\\
+R-PACMAB (ours), liars & 135.3 & 357.9 & 48.6 & 1.83 & 0.92 & 0.05 & 0.32 & 0.97\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figs/rpacmab.pdf}
+\caption{R-PACMAB against PACMAB on real traces (10 seeds). (a) Welfare with 50\% inflating users ($\delta=0.5$), relative to truthful PACMAB (mean $\pm$ s.d.). (b) Cohort earnings and platform profit under each response to inflated reports, $M=2$. (c) R-PACMAB with fewer checks; $\alpha=0$ is PACMAB.}
+\label{fig:rpac}
+\end{figure}
+
+\subsection{Other defences against false reports}\label{sec:def}
 All defences are platform-side and use only information a platform could plausibly have.
 \begin{itemize}
 \item \emph{Trimming} drops reports above a Tukey fence ($Q_3+1.5\,\mathrm{IQR}$) of the reports received for the same task type. In the per-cell rule, \emph{median} aggregation replaces the maximum report in a cell.
@@ -61,7 +92,7 @@ Results are in Fig.~\ref{fig:def}, with 50\% strategic users ($\delta=0.5$) agai
   \item Audits catch 96--97\% of liars and bring the perception overshoot back to its truthful level.
   \item But audited platforms then ignore half the users' reports, and that half of the market behaves like CMAB. Profit more than doubles (315 against 139 truthful), and honest users lose 25--27\%.
   \end{itemize}
-  The defence that maximises platform profit is to ignore reports altogether, which is the reverse of PACMAB's premise in our setting.
+  The audit is not the problem; discarding the reports is. R-PACMAB uses the same checks but corrects the reports instead (Section~\ref{sec:rpacres}). If platforms cared only about profit, ignoring reports altogether would maximise it in our setting, which is the reverse of PACMAB's premise.
 \end{itemize}
 
 \begin{figure}[!htbp]\centering

@@ -54,3 +54,25 @@ def test_contract_benchmarks_run(city):
         if mode == "mgs":
             assert (df.spend0 <= 300 + 1e-9).all() and (df.spend1 <= 300 + 1e-9).all()
         assert (df.coverage > 0).any()
+
+
+def test_rpacmab_correction_restores_true_payments(city):
+    """Proposition 6(ii): after one verified report, R-PACMAB's stored and future reports equal the true payments."""
+    s = PacmabSim(city, M=2, seed=4, defence="audit_correct", audit_p=0.0)
+    k, z = 5, 1
+    for P in (2.0, 3.0):                                   # two inflated reports, not verified
+        s._report(0, 1, k, z, 1.5 * P, P)
+    assert np.isclose(np.nanmax(s.buf[0, k, z]), 4.5)
+    s.audit_p = 1.0
+    s._report(0, 1, k, z, 1.5 * 2.5, 2.5)                  # verified: rho = 1.5 is identified
+    s.audit_p = 0.0
+    s._report(0, 1, k, z, 1.5 * 4.0, 4.0)                  # later report is corrected
+    stored = np.sort(s.buf[0, k, z][~np.isnan(s.buf[0, k, z])])
+    assert np.allclose(stored, [2.0, 2.5, 3.0, 4.0]) and np.isclose(s.theta[0, 1, k], 4.0)
+
+
+def test_rpacmab_leaves_truthful_reports_unchanged(city):
+    """Proposition 6(iii): with truthful users R-PACMAB never changes a report."""
+    s = PacmabSim(city, M=2, seed=4, defence="audit_correct", audit_p=1.0)
+    s._report(0, 1, 7, 0, 3.0, 3.0)
+    assert np.isclose(np.nanmax(s.buf[0, 7, 0]), 3.0) and np.isclose(s.corr[0, 7], 1.0)
